@@ -125,8 +125,7 @@ fun LicenseLockScreen(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = "আপনার ১০ মিনিটের ফ্রি ট্রায়াল শেষ হয়েছে।
-চালিয়ে যেতে বৈধ License Key দিন।",
+                text = "আপনার ১০ মিনিটের ফ্রি ট্রায়াল শেষ হয়েছে।\nচালিয়ে যেতে বৈধ License Key দিন।",
                 color = InkSecondary,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
