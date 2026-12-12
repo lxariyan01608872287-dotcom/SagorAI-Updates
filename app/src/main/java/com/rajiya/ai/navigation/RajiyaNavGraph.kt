@@ -113,6 +113,10 @@ fun RajiyaNavGraph(
                     onSelectLanguage = vm::selectLanguage,
                     onClearChatHistory = vm::clearChatHistory,
                     onOpenAbout = { navController.navigateSingle(RajiyaRoute.ABOUT) },
+                    onSaveOwnerGithubToken = vm::saveOwnerGithubToken,
+                    onLoadOwnerLicenses = vm::loadOwnerLicenses,
+                    onCreateOwnerLicense = vm::createOwnerLicense,
+                    onToggleOwnerLicense = vm::toggleOwnerLicense,
                     onBack = onBack
                 )
             }
@@ -159,10 +163,6 @@ fun RajiyaNavGraph(
                     onAddRoutine = vm::addRoutine,
                     onToggleRoutine = vm::toggleRoutine,
                     onDeleteRoutine = vm::deleteRoutine,
-                    onSaveOwnerGithubToken = vm::saveOwnerGithubToken,
-                    onLoadOwnerLicenses = vm::loadOwnerLicenses,
-                    onCreateOwnerLicense = vm::createOwnerLicense,
-                    onToggleOwnerLicense = vm::toggleOwnerLicense,
                     onBack = onBack
                 )
             }
