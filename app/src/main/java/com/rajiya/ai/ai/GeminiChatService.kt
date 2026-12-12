@@ -181,11 +181,19 @@ object GeminiChatService {
                 firstResponse = postGenerateContent(trimmedKey, activeModel, systemText, contentsArray, selectedTools, null)
             }
 
-            // Auto-fallback if selected model is unavailable (404)
-            if (firstResponse is ChatApiResult.Failure &&
-                firstResponse.errorMessage.contains("unavailable", ignoreCase = true)
-            ) {
-                val fallbacks = listOf("gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest")
+            // Auto-fallback if selected model is unavailable (404) or hits quota limit (429)
+            if (firstResponse is ChatApiResult.Failure && (
+                firstResponse.errorMessage.contains("unavailable", ignoreCase = true) ||
+                firstResponse.errorMessage.contains("429", ignoreCase = true) ||
+                firstResponse.errorMessage.contains("quota", ignoreCase = true)
+            )) {
+                val fallbacks = if (firstResponse.errorMessage.contains("429", ignoreCase = true) ||
+                    firstResponse.errorMessage.contains("quota", ignoreCase = true)
+                ) {
+                    listOf("gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash-lite")
+                } else {
+                    listOf("gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-flash-lite-latest")
+                }
                     .filterNot { it.equals(activeModel, ignoreCase = true) }
                 for (fb in fallbacks) {
                     activeModel = fb
@@ -199,7 +207,7 @@ object GeminiChatService {
                         firstResponse = postGenerateContent(trimmedKey, activeModel, systemText, contentsArray, selectedTools, null)
                     }
                     if (firstResponse is ChatApiResult.Success ||
-                        (firstResponse is ChatApiResult.Failure && !firstResponse.errorMessage.contains("unavailable", ignoreCase = true))
+                        (firstResponse is ChatApiResult.Failure && !firstResponse.errorMessage.contains("unavailable", ignoreCase = true) && !firstResponse.errorMessage.contains("429", ignoreCase = true) && !firstResponse.errorMessage.contains("quota", ignoreCase = true))
                     ) {
                         break
                     }

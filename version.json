@@ -1,6 +1,6 @@
 {
-  "versionCode": 38,
-  "versionName": "1.9.7",
+  "versionCode": 39,
+  "versionName": "1.9.8",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "notes": "ডিফল্ট gemini-flash-latest মডেল এবং Termux ব্যাকগ্রাউন্ড অ্যাপ বিল্ড ও অটোমেশন উন্নতি"
+  "notes": "Gemini 4 Live রিয়েল-টাইম ভয়েস (কম লেটেন্সি, কোনো কথা আটকানো ছাড়াই), ইকো ক্যান্সেলেশন ও 429 কোটা অটো-ফলব্যাক আপডেট"
 }

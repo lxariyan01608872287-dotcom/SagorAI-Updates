@@ -13,7 +13,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 interface GeminiLiveListener {
-    fun onSetupComplete()
+    fun onSetupComplete(activeModel: String)
     fun onAudioReceived(pcmBytes: ByteArray)
     fun onInputTranscript(text: String)
     fun onOutputTranscript(text: String)
@@ -41,6 +41,12 @@ class GeminiLiveService {
     @Volatile
     private var manuallyClosed = false
 
+    @Volatile
+    private var activeFallbackQueue: List<String> = emptyList()
+
+    @Volatile
+    private var fallbackIndex = 0
+
     fun connect(
         apiKey: String,
         liveModel: String,
@@ -60,23 +66,50 @@ class GeminiLiveService {
         manuallyClosed = false
         setupCompleted = false
 
+        activeFallbackQueue = listOf(
+            liveModel,
+            "gemini-4-live",
+            "gemini-3.8-live",
+            "gemini-2.5-flash-native-audio-preview-12-2025"
+        ).distinct()
+        fallbackIndex = 0
+
+        openSocketForCurrentModel(
+            apiKey = trimmedKey,
+            voiceName = voiceName,
+            preferredLanguage = preferredLanguage,
+            memoryContext = memoryContext,
+            listener = listener
+        )
+    }
+
+    private fun openSocketForCurrentModel(
+        apiKey: String,
+        voiceName: String,
+        preferredLanguage: String,
+        memoryContext: String,
+        listener: GeminiLiveListener
+    ) {
+        val currentModel = activeFallbackQueue.getOrElse(fallbackIndex) { "gemini-4-live" }
+        setupCompleted = false
+
         val request = Request.Builder()
             .url(LIVE_WS_URL)
-            .addHeader("x-goog-api-key", trimmedKey)
+            .addHeader("x-goog-api-key", apiKey)
             .build()
 
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                val setupJson = buildSetupMessage(liveModel, voiceName, preferredLanguage, memoryContext)
+                val setupJson = buildSetupMessage(currentModel, voiceName, preferredLanguage, memoryContext)
                 webSocket.send(setupJson)
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                handleServerPayload(text, listener)
+                handleServerPayload(text, currentModel, apiKey, voiceName, preferredLanguage, memoryContext, listener)
             }
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-                handleServerPayload(bytes.utf8(), listener)
+                handleServerPayload(bytes.utf8(), currentModel, apiKey, voiceName, preferredLanguage, memoryContext, listener)
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -84,12 +117,16 @@ class GeminiLiveService {
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                if (this@GeminiLiveService.webSocket !== webSocket) return
                 this@GeminiLiveService.webSocket = null
                 if (!manuallyClosed) {
+                    if (!setupCompleted && tryNextFallback(apiKey, voiceName, preferredLanguage, memoryContext, listener)) {
+                        return
+                    }
                     val msg = if (reason.isNotBlank()) {
                         "Live session closed ($code): $reason"
                     } else if (!setupCompleted) {
-                        "Live model '$liveModel' closed the session. Try switching Live Model in Settings or use Text Chat."
+                        "Live model '$currentModel' closed the session. Try switching Live Model in Settings or use Text Chat."
                     } else {
                         "Live voice session disconnected."
                     }
@@ -98,12 +135,18 @@ class GeminiLiveService {
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (this@GeminiLiveService.webSocket !== webSocket) return
                 this@GeminiLiveService.webSocket = null
                 if (!manuallyClosed) {
                     val code = response?.code
+                    if (!setupCompleted && (code == 404 || code == 429) &&
+                        tryNextFallback(apiKey, voiceName, preferredLanguage, memoryContext, listener)
+                    ) {
+                        return
+                    }
                     val msg = when (code) {
                         401, 403 -> "Invalid or unauthorized Gemini API key (HTTP $code)."
-                        404 -> "Live model '$liveModel' is not available for your API key (HTTP 404). Try another Live Model in Settings."
+                        404 -> "Live model '$currentModel' is not available for your API key (HTTP 404). Try another Live Model in Settings."
                         429 -> "API quota limit reached (HTTP 429). Please wait a moment and retry."
                         else -> t.message ?: "Unable to connect to Gemini Live voice service."
                     }
@@ -112,6 +155,24 @@ class GeminiLiveService {
                 }
             }
         })
+    }
+
+    private fun tryNextFallback(
+        apiKey: String,
+        voiceName: String,
+        preferredLanguage: String,
+        memoryContext: String,
+        listener: GeminiLiveListener
+    ): Boolean {
+        if (fallbackIndex + 1 >= activeFallbackQueue.size) return false
+        fallbackIndex += 1
+        try {
+            webSocket?.close(1000, "Switching live model")
+        } catch (_: Exception) {
+        }
+        webSocket = null
+        openSocketForCurrentModel(apiKey, voiceName, preferredLanguage, memoryContext, listener)
+        return true
     }
 
     fun sendAudioChunk(pcmBytes: ByteArray) {
@@ -160,13 +221,21 @@ class GeminiLiveService {
         webSocket = null
     }
 
-    private fun handleServerPayload(rawJson: String, listener: GeminiLiveListener) {
+    private fun handleServerPayload(
+        rawJson: String,
+        currentModel: String,
+        apiKey: String,
+        voiceName: String,
+        preferredLanguage: String,
+        memoryContext: String,
+        listener: GeminiLiveListener
+    ) {
         try {
             val root = JSONObject(rawJson)
 
             if (root.has("setupComplete")) {
                 setupCompleted = true
-                listener.onSetupComplete()
+                listener.onSetupComplete(currentModel)
                 return
             }
 
@@ -174,6 +243,9 @@ class GeminiLiveService {
                 val err = root.optJSONObject("error")
                 val errMsg = err?.optString("message")?.ifBlank { null }
                     ?: "Gemini Live returned an error."
+                if (!setupCompleted && tryNextFallback(apiKey, voiceName, preferredLanguage, memoryContext, listener)) {
+                    return
+                }
                 listener.onError(errMsg)
                 return
             }
@@ -257,8 +329,9 @@ class GeminiLiveService {
         }
 
         val persona = "You are SAGOR, a calm, intelligent, friendly personal Jarvis-style AI voice assistant. " +
+            "Speak naturally in real time as if talking face-to-face—warm, concise, and direct without robotic filler or markdown. " +
             "You can control the user's phone using your tools (flashlight, Wi-Fi panel, alarms, timers, phone dialer, SMS, WhatsApp, opening apps, exiting apps to the phone home screen with go_home, going back with go_back, opening recent apps, changing/pausing/scrolling videos in any app with next_video, previous_video, pause_or_play_video, and scroll_screen, opening messaging apps like imo/Messenger/WhatsApp/Telegram to search a contact and send a message with send_app_message, opening YouTube to type in the search box and play songs/videos with play_youtube_song, locking the phone screen with lock_phone, and opening screen lock settings to change PIN/password with open_lock_settings). " +
-            "Keep spoken replies concise, warm, natural, and directly helpful without unnecessary filler. $langRule $memoryContext".trim()
+            "$langRule $memoryContext".trim()
 
         val setup = JSONObject().apply {
             put("model", modelPath)
@@ -274,7 +347,7 @@ class GeminiLiveService {
                 JSONObject().apply {
                     put("responseModalities", JSONArray().put("AUDIO"))
                     put("temperature", 0.6)
-                    put("maxOutputTokens", 260)
+                    put("maxOutputTokens", 1024)
                     put(
                         "speechConfig",
                         JSONObject().put(
@@ -300,9 +373,9 @@ class GeminiLiveService {
                     JSONObject().apply {
                         put("disabled", false)
                         put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
-                        put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
-                        put("prefixPaddingMs", 80)
-                        put("silenceDurationMs", 200)
+                        put("endOfSpeechSensitivity", "END_SENSITIVITY_MEDIUM")
+                        put("prefixPaddingMs", 120)
+                        put("silenceDurationMs", 550)
                     }
                 )
             )

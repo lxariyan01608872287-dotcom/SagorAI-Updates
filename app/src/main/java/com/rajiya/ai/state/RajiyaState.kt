@@ -60,6 +60,7 @@ data class RajiyaUiState(
     val savedApiKey: String = "",
     val selectedModel: String = SecureSettingsRepository.DEFAULT_MODEL,
     val availableModels: List<String> = listOf(
+        "gemini-flash-latest",
         "gemini-3.5-flash-lite",
         "gemini-2.5-flash",
         "gemini-2.5-pro"
@@ -98,6 +99,12 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
 
     @Volatile
     private var liveSessionActive = false
+
+    @Volatile
+    private var newLiveInputTurn = true
+
+    @Volatile
+    private var newLiveOutputTurn = true
 
     init {
         LiveVoiceForegroundService.onStopRequested = { stopLiveSession() }
@@ -158,6 +165,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         liveSessionActive = true
+        newLiveInputTurn = true
+        newLiveOutputTurn = true
         _uiState.update {
             it.copy(
                 voiceState = VoiceSessionState.CONNECTING,
@@ -177,10 +186,11 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
             preferredLanguage = state.preferredLanguage,
             memoryContext = memoryRepo.buildMemoryContextForPrompt(),
             listener = object : GeminiLiveListener {
-                override fun onSetupComplete() {
+                override fun onSetupComplete(activeModel: String) {
                     if (!liveSessionActive) return
                     LiveVoiceForegroundService.start(getApplication(), "Listening • ${state.selectedVoiceName}")
                     audioManager.start(
+                        context = getApplication(),
                         onAudioChunk = { pcm ->
                             if (liveSessionActive) {
                                 liveService.sendAudioChunk(pcm)
@@ -189,7 +199,11 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                         onInputLevel = { level ->
                             _uiState.update { cur ->
                                 val smoothed = (cur.voiceAudioLevel * 0.45f) + (level * 0.55f)
-                                cur.copy(voiceAudioLevel = smoothed)
+                                if (kotlin.math.abs(smoothed - cur.voiceAudioLevel) < 0.025f && level < 0.03f) {
+                                    cur
+                                } else {
+                                    cur.copy(voiceAudioLevel = smoothed)
+                                }
                             }
                         },
                         onError = { err ->
@@ -198,8 +212,9 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                     )
                     _uiState.update {
                         it.copy(
+                            selectedLiveModel = activeModel,
                             voiceState = VoiceSessionState.LISTENING,
-                            statusDetail = "Live listening • ${it.selectedVoiceName}"
+                            statusDetail = "Live listening • $activeModel • ${it.selectedVoiceName}"
                         )
                     }
                 }
@@ -216,23 +231,30 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 override fun onInputTranscript(text: String) {
+                    val resetInput = newLiveInputTurn
+                    newLiveInputTurn = false
+                    newLiveOutputTurn = true
                     _uiState.update { cur ->
                         val nextState = if (cur.voiceState == VoiceSessionState.LISTENING) {
                             VoiceSessionState.THINKING
                         } else {
                             cur.voiceState
                         }
+                        val combined = if (resetInput) text.trim() else (cur.voiceInputTranscript + " " + text).trim()
                         cur.copy(
-                            voiceInputTranscript = (cur.voiceInputTranscript + " " + text).trim(),
+                            voiceInputTranscript = combined,
                             voiceState = nextState
                         )
                     }
                 }
 
                 override fun onOutputTranscript(text: String) {
+                    val resetOutput = newLiveOutputTurn
+                    newLiveOutputTurn = false
                     _uiState.update { cur ->
+                        val combined = if (resetOutput) text.trimStart() else (cur.voiceOutputTranscript + text)
                         cur.copy(
-                            voiceOutputTranscript = (cur.voiceOutputTranscript + text).trim()
+                            voiceOutputTranscript = combined.trim()
                         )
                     }
                 }
@@ -248,6 +270,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 override fun onInterrupted() {
+                    newLiveInputTurn = true
+                    newLiveOutputTurn = true
                     audioManager.flushPlayback()
                     FloatingOrbService.isListening = true
                     _uiState.update {
@@ -260,6 +284,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
 
                 override fun onTurnComplete() {
                     if (!liveSessionActive) return
+                    newLiveInputTurn = true
+                    newLiveOutputTurn = true
                     FloatingOrbService.isListening = true
                     _uiState.update {
                         it.copy(

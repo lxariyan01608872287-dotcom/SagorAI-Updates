@@ -74,13 +74,13 @@ class SecureSettingsRepository(context: Context) {
         private const val KEY_VOICE_NAME = "rajiya_voice_name"
         private const val KEY_LANGUAGE = "preferred_language"
         const val DEFAULT_MODEL = "gemini-flash-latest"
-        const val DEFAULT_LIVE_MODEL = "gemini-2.5-flash-native-audio-preview-12-2025"
+        const val DEFAULT_LIVE_MODEL = "gemini-4-live"
         const val DEFAULT_VOICE_NAME = "Aoede"
 
         val LIVE_MODEL_OPTIONS = listOf(
-            "gemini-2.5-flash-native-audio-preview-12-2025",
             "gemini-4-live",
-            "gemini-3.8-live"
+            "gemini-3.8-live",
+            "gemini-2.5-flash-native-audio-preview-12-2025"
         )
 
         val VOICE_CHARACTER_OPTIONS = listOf(
