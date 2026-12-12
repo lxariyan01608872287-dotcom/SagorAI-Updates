@@ -23,6 +23,8 @@ import com.rajiya.ai.data.MemoryItem
 import com.rajiya.ai.data.PersonalMemoryRepository
 import com.rajiya.ai.data.RoutineItem
 import com.rajiya.ai.data.ImageUtils
+import com.rajiya.ai.data.LicenseCheckResult
+import com.rajiya.ai.data.LicenseManager
 import com.rajiya.ai.data.SecureSettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,7 +85,11 @@ data class RajiyaUiState(
     val personalMemories: List<MemoryItem> = emptyList(),
     val dailyRoutines: List<RoutineItem> = emptyList(),
     val pendingSharedUri: Uri? = null,
-    val availableUpdate: AppUpdateInfo? = null
+    val availableUpdate: AppUpdateInfo? = null,
+    val isAppLocked: Boolean = false,
+    val isLicenseChecking: Boolean = false,
+    val licenseError: String = "",
+    val remainingTrialMinutes: Int = 10
 )
 
 class RajiyaViewModel(application: Application) : AndroidViewModel(application) {
@@ -92,6 +98,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
     private val liveService = GeminiLiveService()
     private val audioManager = VoiceAudioManager()
     private val memoryRepo = PersonalMemoryRepository(application)
+    private val licenseManager = LicenseManager(application)
     private val deviceActions = DeviceActionExecutor(application, memoryRepo)
 
     private val _uiState = MutableStateFlow(RajiyaUiState())
@@ -132,6 +139,41 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                     "Configure Gemini API key in Settings to activate SAGOR"
                 }
             )
+        }
+        val initialLicense = licenseManager.getSnapshot()
+        _uiState.update {
+            it.copy(
+                isAppLocked = initialLicense.isLocked,
+                remainingTrialMinutes = ((initialLicense.remainingTrialSeconds + 59L) / 60L).toInt()
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val stillValid = licenseManager.revalidateSavedLicense()
+            if (!stillValid) {
+                stopLiveSession()
+                _uiState.update {
+                    it.copy(
+                        isAppLocked = true,
+                        licenseError = "আপনার লাইসেন্স কী-টি বন্ধ করা হয়েছে। নতুন কী দিন।"
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(5_000L)
+                val snap = licenseManager.getSnapshot()
+                if (snap.isLocked && !_uiState.value.isAppLocked) {
+                    stopLiveSession()
+                }
+                _uiState.update {
+                    it.copy(
+                        isAppLocked = snap.isLocked,
+                        remainingTrialMinutes = ((snap.remainingTrialSeconds + 59L) / 60L).toInt()
+                    )
+                }
+                if (snap.isLicensed) break
+            }
         }
         viewModelScope.launch(Dispatchers.IO) {
             val update = AppUpdateChecker.checkForUpdate(getApplication())
@@ -765,6 +807,40 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 settingsFeedback = "Language set to $language",
                 settingsError = ""
             )
+        }
+    }
+
+    fun activateLicense(key: String) {
+        if (_uiState.value.isLicenseChecking) return
+        _uiState.update { it.copy(isLicenseChecking = true, licenseError = "") }
+        viewModelScope.launch {
+            when (val res = licenseManager.activateLicense(key)) {
+                is LicenseCheckResult.Valid -> {
+                    _uiState.update {
+                        it.copy(
+                            isAppLocked = false,
+                            isLicenseChecking = false,
+                            licenseError = ""
+                        )
+                    }
+                }
+                is LicenseCheckResult.Invalid -> {
+                    _uiState.update {
+                        it.copy(
+                            isLicenseChecking = false,
+                            licenseError = res.reason
+                        )
+                    }
+                }
+                is LicenseCheckResult.NetworkError -> {
+                    _uiState.update {
+                        it.copy(
+                            isLicenseChecking = false,
+                            licenseError = res.reason
+                        )
+                    }
+                }
+            }
         }
     }
 

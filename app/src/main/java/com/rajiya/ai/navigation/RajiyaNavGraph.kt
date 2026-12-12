@@ -15,6 +15,7 @@ import com.rajiya.ai.state.RajiyaViewModel
 import com.rajiya.ai.ui.screens.AboutScreen
 import com.rajiya.ai.ui.screens.ChatScreen
 import com.rajiya.ai.ui.screens.HomeScreen
+import com.rajiya.ai.ui.screens.LicenseLockScreen
 import com.rajiya.ai.ui.screens.MemoryScreen
 import com.rajiya.ai.ui.screens.SettingsScreen
 import com.rajiya.ai.ui.screens.VoiceScreen
@@ -55,6 +56,15 @@ fun RajiyaNavGraph(
             MainActivity.DEST_VOICE -> navController.navigateSingle(RajiyaRoute.VOICE_ASSISTANT)
             MainActivity.DEST_CHAT -> navController.navigateSingle(RajiyaRoute.CHAT)
         }
+    }
+
+    if (uiState.isAppLocked) {
+        LicenseLockScreen(
+            isChecking = uiState.isLicenseChecking,
+            errorMessage = uiState.licenseError,
+            onActivateLicense = vm::activateLicense
+        )
+        return
     }
 
     NavHost(
