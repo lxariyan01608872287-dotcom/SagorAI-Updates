@@ -89,7 +89,9 @@ data class RajiyaUiState(
     val isAppLocked: Boolean = false,
     val isLicenseChecking: Boolean = false,
     val licenseError: String = "",
-    val remainingTrialMinutes: Int = 10
+    val remainingTrialMinutes: Int = 10,
+    val remainingTrialSeconds: Long = 600L,
+    val isLicensed: Boolean = false
 )
 
 class RajiyaViewModel(application: Application) : AndroidViewModel(application) {
@@ -144,6 +146,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 isAppLocked = initialLicense.isLocked,
+                isLicensed = initialLicense.isLicensed,
+                remainingTrialSeconds = initialLicense.remainingTrialSeconds,
                 remainingTrialMinutes = ((initialLicense.remainingTrialSeconds + 59L) / 60L).toInt()
             )
         }
@@ -161,7 +165,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch {
             while (true) {
-                kotlinx.coroutines.delay(5_000L)
+                kotlinx.coroutines.delay(1_000L)
                 val snap = licenseManager.getSnapshot()
                 if (snap.isLocked && !_uiState.value.isAppLocked) {
                     stopLiveSession()
@@ -169,6 +173,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         isAppLocked = snap.isLocked,
+                        isLicensed = snap.isLicensed,
+                        remainingTrialSeconds = snap.remainingTrialSeconds,
                         remainingTrialMinutes = ((snap.remainingTrialSeconds + 59L) / 60L).toInt()
                     )
                 }
@@ -819,6 +825,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                     _uiState.update {
                         it.copy(
                             isAppLocked = false,
+                            isLicensed = true,
+                            remainingTrialSeconds = 0L,
                             isLicenseChecking = false,
                             licenseError = ""
                         )

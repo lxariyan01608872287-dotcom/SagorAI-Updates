@@ -1,10 +1,24 @@
 package com.rajiya.ai.navigation
 
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -19,6 +33,8 @@ import com.rajiya.ai.ui.screens.LicenseLockScreen
 import com.rajiya.ai.ui.screens.MemoryScreen
 import com.rajiya.ai.ui.screens.SettingsScreen
 import com.rajiya.ai.ui.screens.VoiceScreen
+import com.rajiya.ai.ui.theme.AmberAlert
+import com.rajiya.ai.ui.theme.VoidBlack
 
 enum class RajiyaRoute(val path: String) {
     HOME("home"),
@@ -67,82 +83,108 @@ fun RajiyaNavGraph(
         return
     }
 
-    NavHost(
-        navController = navController,
-        startDestination = RajiyaRoute.HOME.path
-    ) {
-        composable(RajiyaRoute.HOME.path) {
-            HomeScreen(
-                uiState = uiState,
-                onOpenVoice = { navController.navigateSingle(RajiyaRoute.VOICE_ASSISTANT) },
-                onOpenChat = { navController.navigateSingle(RajiyaRoute.CHAT) },
-                onOpenSettings = {
-                    vm.clearSettingsMessages()
-                    navController.navigateSingle(RajiyaRoute.SETTINGS)
-                },
-                onOpenMemory = { navController.navigateSingle(RajiyaRoute.MEMORY) },
-                onOpenAbout = { navController.navigateSingle(RajiyaRoute.ABOUT) },
-                onDismissUpdate = vm::dismissUpdateDialog
-            )
+    Box(modifier = Modifier.fillMaxSize()) {
+        NavHost(
+            navController = navController,
+            startDestination = RajiyaRoute.HOME.path
+        ) {
+            composable(RajiyaRoute.HOME.path) {
+                HomeScreen(
+                    uiState = uiState,
+                    onOpenVoice = { navController.navigateSingle(RajiyaRoute.VOICE_ASSISTANT) },
+                    onOpenChat = { navController.navigateSingle(RajiyaRoute.CHAT) },
+                    onOpenSettings = {
+                        vm.clearSettingsMessages()
+                        navController.navigateSingle(RajiyaRoute.SETTINGS)
+                    },
+                    onOpenMemory = { navController.navigateSingle(RajiyaRoute.MEMORY) },
+                    onOpenAbout = { navController.navigateSingle(RajiyaRoute.ABOUT) },
+                    onDismissUpdate = vm::dismissUpdateDialog
+                )
+            }
+            composable(RajiyaRoute.SETTINGS.path) {
+                SettingsScreen(
+                    uiState = uiState,
+                    onSaveApiKey = vm::saveApiKey,
+                    onTestConnection = vm::testConnection,
+                    onSelectModel = vm::selectModel,
+                    onSelectLiveModel = vm::selectLiveModel,
+                    onSelectVoiceName = vm::selectVoiceName,
+                    onSelectLanguage = vm::selectLanguage,
+                    onClearChatHistory = vm::clearChatHistory,
+                    onOpenAbout = { navController.navigateSingle(RajiyaRoute.ABOUT) },
+                    onBack = onBack
+                )
+            }
+            composable(RajiyaRoute.CHAT.path) {
+                ChatScreen(
+                    uiState = uiState,
+                    onSendMessage = vm::sendChatMessage,
+                    onRetryMessage = vm::retryFailedMessage,
+                    onToggleWebSearch = vm::toggleWebSearch,
+                    onClearChat = vm::clearChatHistory,
+                    onConsumeSharedUri = { vm.setPendingSharedUri(null) },
+                    onOpenSettings = {
+                        vm.clearSettingsMessages()
+                        navController.navigateSingle(RajiyaRoute.SETTINGS)
+                    },
+                    onBack = onBack
+                )
+            }
+            composable(RajiyaRoute.VOICE_ASSISTANT.path) {
+                VoiceScreen(
+                    uiState = uiState,
+                    onStartLiveSession = vm::startLiveSession,
+                    onStopLiveSession = vm::stopLiveSession,
+                    onInterruptSpeaking = vm::interruptSpeaking,
+                    onClearError = vm::clearVoiceError,
+                    onAppBackgrounded = vm::onAppBackgrounded,
+                    onOpenChat = { navController.navigateSingle(RajiyaRoute.CHAT) },
+                    onOpenSettings = {
+                        vm.clearSettingsMessages()
+                        navController.navigateSingle(RajiyaRoute.SETTINGS)
+                    },
+                    onBack = onBack
+                )
+            }
+            composable(RajiyaRoute.MEMORY.path) {
+                MemoryScreen(
+                    uiState = uiState,
+                    onAddMemory = vm::addMemory,
+                    onDeleteMemory = vm::deleteMemory,
+                    onAddRoutine = vm::addRoutine,
+                    onToggleRoutine = vm::toggleRoutine,
+                    onDeleteRoutine = vm::deleteRoutine,
+                    onBack = onBack
+                )
+            }
+            composable(RajiyaRoute.ABOUT.path) {
+                AboutScreen(onBack = onBack)
+            }
         }
-        composable(RajiyaRoute.SETTINGS.path) {
-            SettingsScreen(
-                uiState = uiState,
-                onSaveApiKey = vm::saveApiKey,
-                onTestConnection = vm::testConnection,
-                onSelectModel = vm::selectModel,
-                onSelectLiveModel = vm::selectLiveModel,
-                onSelectVoiceName = vm::selectVoiceName,
-                onSelectLanguage = vm::selectLanguage,
-                onClearChatHistory = vm::clearChatHistory,
-                onOpenAbout = { navController.navigateSingle(RajiyaRoute.ABOUT) },
-                onBack = onBack
-            )
-        }
-        composable(RajiyaRoute.CHAT.path) {
-            ChatScreen(
-                uiState = uiState,
-                onSendMessage = vm::sendChatMessage,
-                onRetryMessage = vm::retryFailedMessage,
-                onToggleWebSearch = vm::toggleWebSearch,
-                onClearChat = vm::clearChatHistory,
-                onConsumeSharedUri = { vm.setPendingSharedUri(null) },
-                onOpenSettings = {
-                    vm.clearSettingsMessages()
-                    navController.navigateSingle(RajiyaRoute.SETTINGS)
-                },
-                onBack = onBack
-            )
-        }
-        composable(RajiyaRoute.VOICE_ASSISTANT.path) {
-            VoiceScreen(
-                uiState = uiState,
-                onStartLiveSession = vm::startLiveSession,
-                onStopLiveSession = vm::stopLiveSession,
-                onInterruptSpeaking = vm::interruptSpeaking,
-                onClearError = vm::clearVoiceError,
-                onAppBackgrounded = vm::onAppBackgrounded,
-                onOpenChat = { navController.navigateSingle(RajiyaRoute.CHAT) },
-                onOpenSettings = {
-                    vm.clearSettingsMessages()
-                    navController.navigateSingle(RajiyaRoute.SETTINGS)
-                },
-                onBack = onBack
-            )
-        }
-        composable(RajiyaRoute.MEMORY.path) {
-            MemoryScreen(
-                uiState = uiState,
-                onAddMemory = vm::addMemory,
-                onDeleteMemory = vm::deleteMemory,
-                onAddRoutine = vm::addRoutine,
-                onToggleRoutine = vm::toggleRoutine,
-                onDeleteRoutine = vm::deleteRoutine,
-                onBack = onBack
-            )
-        }
-        composable(RajiyaRoute.ABOUT.path) {
-            AboutScreen(onBack = onBack)
+
+        if (!uiState.isLicensed && uiState.remainingTrialSeconds > 0L) {
+            val mins = uiState.remainingTrialSeconds / 60L
+            val secs = uiState.remainingTrialSeconds % 60L
+            val formatted = String.format("%02d:%02d", mins, secs)
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 4.dp),
+                shape = RoundedCornerShape(50),
+                color = VoidBlack.copy(alpha = 0.84f),
+                border = BorderStroke(1.dp, AmberAlert.copy(alpha = 0.75f))
+            ) {
+                Text(
+                    text = "TRIAL $formatted",
+                    color = AmberAlert,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
         }
     }
 }
