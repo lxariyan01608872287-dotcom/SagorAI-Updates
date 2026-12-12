@@ -107,6 +107,7 @@ fun SettingsScreen(
     onLoadOwnerLicenses: () -> Unit = {},
     onCreateOwnerLicense: (String) -> Unit = {},
     onToggleOwnerLicense: (String) -> Unit = {},
+    onActivateLicense: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -116,6 +117,9 @@ fun SettingsScreen(
     var showClearConfirm by remember { mutableStateOf(false) }
     var hasOverlayPermission by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var orbActive by remember { mutableStateOf(FloatingOrbService.isRunning) }
+    var verTapCount by remember { mutableStateOf(0) }
+    var showOwnerUnlockDialog by remember { mutableStateOf(false) }
+    var ownerKeyDraft by remember { mutableStateOf("") }
     var accessibilityEnabled by remember { mutableStateOf(RajiyaAccessibilityService.isEnabled()) }
     var notifAccessEnabled by remember { mutableStateOf(RajiyaNotificationListenerService.isEnabled(context)) }
     var contactsCallGranted by remember {
@@ -141,6 +145,54 @@ fun SettingsScreen(
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
+    }
+
+        if (showOwnerUnlockDialog) {
+        AlertDialog(
+            onDismissRequest = { showOwnerUnlockDialog = false },
+            containerColor = HudSurface,
+            title = {
+                Text("Owner Access", color = ArcCyan, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Enter Master Key (SAGOR-OWNER-2026) to unlock Owner License Manager:",
+                        fontSize = 12.sp,
+                        color = InkSecondary
+                    )
+                    OutlinedTextField(
+                        value = ownerKeyDraft,
+                        onValueChange = { ownerKeyDraft = it },
+                        placeholder = { Text("SAGOR-OWNER-2026", fontSize = 12.sp, color = InkSecondary) },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = ArcCyan,
+                            unfocusedBorderColor = HudBorder,
+                            focusedTextColor = InkPrimary,
+                            unfocusedTextColor = InkPrimary
+                        )
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onActivateLicense(ownerKeyDraft)
+                        ownerKeyDraft = ""
+                        showOwnerUnlockDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = ArcCyan, contentColor = VoidBlack)
+                ) {
+                    Text("Unlock", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showOwnerUnlockDialog = false }) {
+                    Text("Cancel", color = InkSecondary)
+                }
+            }
+        )
     }
 
     if (showClearConfirm) {
@@ -269,10 +321,17 @@ fun SettingsScreen(
                             color = HudBorder
                         )
                         Text(
-                            text = "VER: 2.2.3",
+                            text = "VER: 2.2.4",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = InkSecondary
+                            color = InkSecondary,
+                            modifier = Modifier.clickable {
+                                verTapCount += 1
+                                if (verTapCount >= 5) {
+                                    verTapCount = 0
+                                    showOwnerUnlockDialog = true
+                                }
+                            }
                         )
                     }
                 }

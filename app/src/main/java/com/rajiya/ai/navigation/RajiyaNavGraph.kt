@@ -117,6 +117,7 @@ fun RajiyaNavGraph(
                     onLoadOwnerLicenses = vm::loadOwnerLicenses,
                     onCreateOwnerLicense = vm::createOwnerLicense,
                     onToggleOwnerLicense = vm::toggleOwnerLicense,
+                    onActivateLicense = vm::activateLicense,
                     onBack = onBack
                 )
             }
