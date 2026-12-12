@@ -273,6 +273,8 @@ class GeminiLiveService {
         voiceName: String,
         preferredLanguage: String,
         memoryContext: String,
+        translatorMode: Boolean,
+        translatorTargetLang: String,
         listener: GeminiLiveListener
     ) {
         try {
