@@ -373,9 +373,9 @@ class GeminiLiveService {
                     JSONObject().apply {
                         put("disabled", false)
                         put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
-                        put("endOfSpeechSensitivity", "END_SENSITIVITY_MEDIUM")
+                        put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
                         put("prefixPaddingMs", 120)
-                        put("silenceDurationMs", 550)
+                        put("silenceDurationMs", 500)
                     }
                 )
             )
