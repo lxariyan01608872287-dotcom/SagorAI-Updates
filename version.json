@@ -1,6 +1,6 @@
 {
-  "versionCode": 37,
-  "versionName": "1.9.6",
+  "versionCode": 38,
+  "versionName": "1.9.7",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "notes": "নতুন অ্যাপ আইকন ও পারফরম্যান্স আপডেট"
+  "notes": "ডিফল্ট gemini-flash-latest মডেল এবং Termux ব্যাকগ্রাউন্ড অ্যাপ বিল্ড ও অটোমেশন উন্নতি"
 }

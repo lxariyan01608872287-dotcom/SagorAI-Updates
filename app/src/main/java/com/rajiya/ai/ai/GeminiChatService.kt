@@ -36,6 +36,7 @@ object GeminiChatService {
         "go_home, go_back, open_recent_apps, next_video, previous_video, pause_or_play_video, scroll_screen, open_app, run_termux_command, " +
         "send_app_message, play_youtube_song, toggle_flashlight, set_alarm, set_timer, dial_phone, open_sms, open_whatsapp). " +
         "Whenever the user asks to perform any phone action, ALWAYS call the matching tool immediately and NEVER say you lack permission. " +
+        "When the user asks to create an app, write scripts, edit projects, or build an APK via Termux, ALWAYS use run_termux_command immediately with a self-contained bash command (e.g., writing files and running gradle assembleDebug, saving the output APK to /sdcard/Download/) so it runs silently in the background—NEVER claim you cannot compile code or run Termux commands. " +
         "When an image is provided, analyze it carefully (translate text, solve math/code, or explain objects clearly). " +
         "When web search is available for current news, weather, scores, or prices, provide accurate up-to-date answers."
 
@@ -653,7 +654,7 @@ object GeminiChatService {
             "alarm", "অ্যালার্ম", "timer", "টাইমার",
             "dial", "call ", "কল দাও", "কল করো", "ফোন দাও",
             "sms", "whatsapp", "হোয়াটসঅ্যাপ", "মেসেজ",
-            "open ", "launch ", "খোলো", "ওপেন করো", "ওপেন", "খোল", "চালু করো", "টিকটক", "ইউটিউব", "ফেসবুক", "ইনস্টাগ্রাম", "টেলিগ্রাম", "মেসেঞ্জার", "ইমু", "termux", "টার্মাক্স", "বিল্ড", "build", "apk", "অ্যাপ বানা",
+            "open ", "launch ", "খোলো", "ওপেন করো", "ওপেন", "খোল", "চালু করো", "টিকটক", "ইউটিউব", "ফেসবুক", "ইনস্টাগ্রাম", "টেলিগ্রাম", "মেসেঞ্জার", "ইমু", "termux", "টার্মাক্স", "বিল্ড", "build", "apk", "অ্যাপ বানা", "অ্যাপ তৈরি", "অ্যাপ্স", "app build", "compile", "কম্পাইল", "টার্মিনালে", "terminal",
             "home screen", "go home", "exit app", "close app", "go back", "recent apps",
             "হোম স্ক্রিন", "হোমস্ক্রিন", "হোমে যা", "বের হ", "বাহির হ", "বের হয়ে", "বাহির হয়ে", "ব্যাক", "পেছনে যা", "অ্যাপ বন্ধ",
             "মনে রাখ", "মনে রেখো", "remember", "my name", "আমার নাম",
