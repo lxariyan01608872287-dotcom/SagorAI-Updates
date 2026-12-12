@@ -269,7 +269,7 @@ fun SettingsScreen(
                             color = HudBorder
                         )
                         Text(
-                            text = "VER: 2.2.0",
+                            text = "VER: 2.2.1",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = InkSecondary
@@ -314,14 +314,14 @@ fun SettingsScreen(
                             )
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = if (lic.isLicensed) EmeraldReady.copy(alpha = 0.18f) else AlertRed.copy(alpha = 0.15f),
-                                border = BorderStroke(1.dp, if (lic.isLicensed) EmeraldReady else AlertRed.copy(alpha = 0.7f))
+                                color = if (lic.isLicensed) EmeraldReady.copy(alpha = 0.18f) else Color(0xFFFF5252).copy(alpha = 0.15f),
+                                border = BorderStroke(1.dp, if (lic.isLicensed) EmeraldReady else Color(0xFFFF5252).copy(alpha = 0.7f))
                             ) {
                                 Text(
                                     text = lic.statusLabel,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (lic.isLicensed) EmeraldReady else AlertRed,
+                                    color = if (lic.isLicensed) EmeraldReady else Color(0xFFFF5252),
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
@@ -373,15 +373,15 @@ fun SettingsScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = if (uiState.ownerGithubTokenSaved) EmeraldReady.copy(alpha = 0.16f) else AlertRed.copy(alpha = 0.16f),
-                                    border = BorderStroke(1.dp, if (uiState.ownerGithubTokenSaved) EmeraldReady else AlertRed.copy(alpha = 0.7f)),
+                                    color = if (uiState.ownerGithubTokenSaved) EmeraldReady.copy(alpha = 0.16f) else Color(0xFFFF5252).copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, if (uiState.ownerGithubTokenSaved) EmeraldReady else Color(0xFFFF5252).copy(alpha = 0.7f)),
                                     modifier = Modifier.clickable { showTokenInput = !showTokenInput }
                                 ) {
                                     Text(
                                         text = if (uiState.ownerGithubTokenSaved) "Token ✓" else "Set Token",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (uiState.ownerGithubTokenSaved) EmeraldReady else AlertRed,
+                                        color = if (uiState.ownerGithubTokenSaved) EmeraldReady else Color(0xFFFF5252),
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
@@ -411,7 +411,7 @@ fun SettingsScreen(
                                 OutlinedTextField(
                                     value = ghTokenDraft,
                                     onValueChange = { ghTokenDraft = it },
-                                    placeholder = { Text("Paste github_pat_... token", fontSize = 12.sp, color = InkMuted) },
+                                    placeholder = { Text("Paste github_pat_... token", fontSize = 12.sp, color = InkSecondary) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f),
                                     colors = OutlinedTextFieldDefaults.colors(
@@ -445,7 +445,7 @@ fun SettingsScreen(
                             OutlinedTextField(
                                 value = newMemberNote,
                                 onValueChange = { newMemberNote = it },
-                                placeholder = { Text("Member name (e.g. Rahim)...", fontSize = 12.sp, color = InkMuted) },
+                                placeholder = { Text("Member name (e.g. Rahim)...", fontSize = 12.sp, color = InkSecondary) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -530,8 +530,8 @@ fun SettingsScreen(
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(50),
-                                        color = if (entry.active) EmeraldReady.copy(alpha = 0.16f) else AlertRed.copy(alpha = 0.16f),
-                                        border = BorderStroke(1.dp, if (entry.active) EmeraldReady else AlertRed.copy(alpha = 0.75f)),
+                                        color = if (entry.active) EmeraldReady.copy(alpha = 0.16f) else Color(0xFFFF5252).copy(alpha = 0.16f),
+                                        border = BorderStroke(1.dp, if (entry.active) EmeraldReady else Color(0xFFFF5252).copy(alpha = 0.75f)),
                                         modifier = Modifier.clickable(enabled = !uiState.isOwnerLicensesLoading) {
                                             onToggleOwnerLicense(entry.key)
                                         }
@@ -540,7 +540,7 @@ fun SettingsScreen(
                                             text = if (entry.active) "ACTIVE • Lock" else "LOCKED • Unlock",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (entry.active) EmeraldReady else AlertRed,
+                                            color = if (entry.active) EmeraldReady else Color(0xFFFF5252),
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                         )
                                     }
