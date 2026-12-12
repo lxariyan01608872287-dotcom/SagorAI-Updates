@@ -1077,14 +1077,19 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             when (val res = licenseManager.activateLicense(key)) {
                 is LicenseCheckResult.Valid -> {
+                    val lInfo = licenseManager.getLicenseStatusInfo()
                     _uiState.update {
                         it.copy(
                             isAppLocked = false,
                             isLicensed = true,
                             remainingTrialSeconds = 0L,
                             isLicenseChecking = false,
-                            licenseError = ""
+                            licenseError = "",
+                            licenseStatus = lInfo
                         )
+                    }
+                    if (lInfo.isMaster) {
+                        loadOwnerLicenses()
                     }
                 }
                 is LicenseCheckResult.Invalid -> {
