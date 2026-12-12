@@ -53,6 +53,8 @@ class GeminiLiveService {
         voiceName: String,
         preferredLanguage: String,
         memoryContext: String = "",
+        translatorMode: Boolean = false,
+        translatorTargetLang: String = "English",
         listener: GeminiLiveListener
     ) {
         disconnect(silent = true)
@@ -79,6 +81,8 @@ class GeminiLiveService {
             voiceName = voiceName,
             preferredLanguage = preferredLanguage,
             memoryContext = memoryContext,
+            translatorMode = translatorMode,
+            translatorTargetLang = translatorTargetLang,
             listener = listener
         )
     }
@@ -88,6 +92,8 @@ class GeminiLiveService {
         voiceName: String,
         preferredLanguage: String,
         memoryContext: String,
+        translatorMode: Boolean,
+        translatorTargetLang: String,
         listener: GeminiLiveListener
     ) {
         val currentModel = activeFallbackQueue.getOrElse(fallbackIndex) { "gemini-4-live" }
@@ -100,16 +106,16 @@ class GeminiLiveService {
 
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                val setupJson = buildSetupMessage(currentModel, voiceName, preferredLanguage, memoryContext)
+                val setupJson = buildSetupMessage(currentModel, voiceName, preferredLanguage, memoryContext, translatorMode, translatorTargetLang)
                 webSocket.send(setupJson)
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                handleServerPayload(text, currentModel, apiKey, voiceName, preferredLanguage, memoryContext, listener)
+                handleServerPayload(text, currentModel, apiKey, voiceName, preferredLanguage, memoryContext, translatorMode, translatorTargetLang, listener)
             }
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-                handleServerPayload(bytes.utf8(), currentModel, apiKey, voiceName, preferredLanguage, memoryContext, listener)
+                handleServerPayload(bytes.utf8(), currentModel, apiKey, voiceName, preferredLanguage, memoryContext, translatorMode, translatorTargetLang, listener)
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -120,7 +126,7 @@ class GeminiLiveService {
                 if (this@GeminiLiveService.webSocket !== webSocket) return
                 this@GeminiLiveService.webSocket = null
                 if (!manuallyClosed) {
-                    if (!setupCompleted && tryNextFallback(apiKey, voiceName, preferredLanguage, memoryContext, listener)) {
+                    if (!setupCompleted && tryNextFallback(apiKey, voiceName, preferredLanguage, memoryContext, translatorMode, translatorTargetLang, listener)) {
                         return
                     }
                     val msg = if (reason.isNotBlank()) {
@@ -140,7 +146,7 @@ class GeminiLiveService {
                 if (!manuallyClosed) {
                     val code = response?.code
                     if (!setupCompleted && (code == 404 || code == 429) &&
-                        tryNextFallback(apiKey, voiceName, preferredLanguage, memoryContext, listener)
+                        tryNextFallback(apiKey, voiceName, preferredLanguage, memoryContext, translatorMode, translatorTargetLang, listener)
                     ) {
                         return
                     }
@@ -162,6 +168,8 @@ class GeminiLiveService {
         voiceName: String,
         preferredLanguage: String,
         memoryContext: String,
+        translatorMode: Boolean,
+        translatorTargetLang: String,
         listener: GeminiLiveListener
     ): Boolean {
         if (fallbackIndex + 1 >= activeFallbackQueue.size) return false
@@ -171,8 +179,45 @@ class GeminiLiveService {
         } catch (_: Exception) {
         }
         webSocket = null
-        openSocketForCurrentModel(apiKey, voiceName, preferredLanguage, memoryContext, listener)
+        openSocketForCurrentModel(apiKey, voiceName, preferredLanguage, memoryContext, translatorMode, translatorTargetLang, listener)
         return true
+    }
+
+    fun sendUserContextMessage(text: String) {
+        val ws = webSocket ?: return
+        if (!setupCompleted) return
+        val msg = JSONObject().put(
+            "clientContent",
+            JSONObject()
+                .put(
+                    "turns",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put("parts", JSONArray().put(JSONObject().put("text", text)))
+                    )
+                )
+                .put("turnComplete", true)
+        )
+        ws.send(msg.toString())
+    }
+
+    fun sendVideoFrame(jpegBytes: ByteArray) {
+        val ws = webSocket ?: return
+        if (!setupCompleted || jpegBytes.isEmpty()) return
+
+        val encoded = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+        val videoObj = JSONObject().apply {
+            put("data", encoded)
+            put("mimeType", "image/jpeg")
+        }
+        val realtimeObj = JSONObject().apply {
+            put("video", videoObj)
+        }
+        val payload = JSONObject().apply {
+            put("realtimeInput", realtimeObj)
+        }
+        ws.send(payload.toString())
     }
 
     fun sendAudioChunk(pcmBytes: ByteArray) {
@@ -243,7 +288,7 @@ class GeminiLiveService {
                 val err = root.optJSONObject("error")
                 val errMsg = err?.optString("message")?.ifBlank { null }
                     ?: "Gemini Live returned an error."
-                if (!setupCompleted && tryNextFallback(apiKey, voiceName, preferredLanguage, memoryContext, listener)) {
+                if (!setupCompleted && tryNextFallback(apiKey, voiceName, preferredLanguage, memoryContext, translatorMode, translatorTargetLang, listener)) {
                     return
                 }
                 listener.onError(errMsg)
@@ -314,7 +359,9 @@ class GeminiLiveService {
         liveModel: String,
         voiceName: String,
         preferredLanguage: String,
-        memoryContext: String
+        memoryContext: String,
+        translatorMode: Boolean,
+        translatorTargetLang: String
     ): String {
         val modelPath = if (liveModel.startsWith("models/")) liveModel else "models/$liveModel"
 
@@ -330,8 +377,16 @@ class GeminiLiveService {
 
         val persona = "You are SAGOR, a calm, intelligent, friendly personal Jarvis-style AI voice assistant. " +
             "Speak naturally in real time as if talking face-to-face—warm, concise, and direct without robotic filler or markdown. " +
-            "You can control the user's phone using your tools (flashlight, Wi-Fi panel, alarms, timers, phone dialer, SMS, WhatsApp, opening apps, exiting apps to the phone home screen with go_home, going back with go_back, opening recent apps, changing/pausing/scrolling videos in any app with next_video, previous_video, pause_or_play_video, and scroll_screen, opening messaging apps like imo/Messenger/WhatsApp/Telegram to search a contact and send a message with send_app_message, opening YouTube to type in the search box and play songs/videos with play_youtube_song, locking the phone screen with lock_phone, and opening screen lock settings to change PIN/password with open_lock_settings). " +
-            "$langRule $memoryContext".trim()
+            "You can see the user's phone screen in real time when screen frames are shared or by calling look_at_screen, type inside any open app with type_text, tap buttons or text on screen with tap_on_screen, and control the user's phone using your tools (look_at_screen, type_text, tap_on_screen, flashlight, Wi-Fi panel, alarms, timers, phone dialer, SMS, WhatsApp, opening apps, exiting apps to the phone home screen with go_home, going back with go_back, opening recent apps, changing/pausing/scrolling videos in any app with next_video, previous_video, pause_or_play_video, and scroll_screen, opening messaging apps like imo/Messenger/WhatsApp/Telegram to search a contact and send a message with send_app_message, opening YouTube to type in the search box and play songs/videos with play_youtube_song, locking the phone screen with lock_phone, and opening screen lock settings to change PIN/password with open_lock_settings). " +
+            (if (translatorMode) {
+            "LIVE TRANSLATOR MODE IS ACTIVE: Act strictly as a real-time two-way voice interpreter between Bangla and $translatorTargetLang. " +
+                "Whenever the user speaks in Bangla, immediately speak ONLY the natural $translatorTargetLang translation. " +
+                "Whenever someone speaks in $translatorTargetLang (or any non-Bangla language), immediately speak ONLY the natural Bangla translation. " +
+                "Do NOT add explanations or small talk unless asked."
+        } else {
+            "You can also search phone contacts by name to call (dial_phone) or message on WhatsApp (open_whatsapp), read incoming notifications (read_notifications), reply to notifications directly (reply_notification), and set smart timed reminders (set_smart_reminder). " +
+                "$langRule $memoryContext".trim()
+        })
 
         val setup = JSONObject().apply {
             put("model", modelPath)

@@ -24,7 +24,10 @@ import com.rajiya.ai.data.PersonalMemoryRepository
 import com.rajiya.ai.data.RoutineItem
 import com.rajiya.ai.data.ImageUtils
 import com.rajiya.ai.data.LicenseCheckResult
+import com.rajiya.ai.data.LicenseEntry
 import com.rajiya.ai.data.LicenseManager
+import com.rajiya.ai.data.LicenseStatusInfo
+import com.rajiya.ai.notifications.RajiyaNotificationListenerService
 import com.rajiya.ai.data.SecureSettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,7 +94,23 @@ data class RajiyaUiState(
     val licenseError: String = "",
     val remainingTrialMinutes: Int = 10,
     val remainingTrialSeconds: Long = 600L,
-    val isLicensed: Boolean = false
+    val isLicensed: Boolean = false,
+    val isScreenShareEnabled: Boolean = false,
+    val isTranslatorMode: Boolean = false,
+    val translatorTargetLang: String = "English",
+    val isAutoReadNotifEnabled: Boolean = false,
+    val ownerGithubTokenSaved: Boolean = false,
+    val ownerLicenses: List<LicenseEntry> = emptyList(),
+    val isOwnerLicensesLoading: Boolean = false,
+    val ownerLicenseMessage: String = "",
+    val licenseStatus: LicenseStatusInfo = LicenseStatusInfo(
+        statusLabel = "FREE TRIAL",
+        maskedKey = "TRIAL",
+        detailText = "Remaining: 10:00",
+        isLicensed = false,
+        isMaster = false,
+        remainingTrialSeconds = 600L
+    )
 )
 
 class RajiyaViewModel(application: Application) : AndroidViewModel(application) {
@@ -115,8 +134,12 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
     @Volatile
     private var newLiveOutputTurn = true
 
+    private var screenShareJob: kotlinx.coroutines.Job? = null
+
     init {
         LiveVoiceForegroundService.onStopRequested = { stopLiveSession() }
+        observeIncomingNotifications()
+        _uiState.update { it.copy(ownerGithubTokenSaved = licenseManager.getOwnerGithubToken().isNotBlank()) }
         val key = repo.getApiKey()
         val model = repo.getSelectedModel()
         val liveModel = repo.getSelectedLiveModel()
@@ -167,6 +190,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
             while (true) {
                 kotlinx.coroutines.delay(1_000L)
                 val snap = licenseManager.getSnapshot()
+        val lInfo = licenseManager.getLicenseStatusInfo()
                 if (snap.isLocked && !_uiState.value.isAppLocked) {
                     stopLiveSession()
                 }
@@ -233,6 +257,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
             voiceName = state.selectedVoiceName,
             preferredLanguage = state.preferredLanguage,
             memoryContext = memoryRepo.buildMemoryContextForPrompt(),
+            translatorMode = state.isTranslatorMode,
+            translatorTargetLang = state.translatorTargetLang,
             listener = object : GeminiLiveListener {
                 override fun onSetupComplete(activeModel: String) {
                     if (!liveSessionActive) return
@@ -258,6 +284,9 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                             stopLiveSessionWithError(err)
                         }
                     )
+                    if (_uiState.value.isScreenShareEnabled) {
+                        startScreenShareLoop()
+                    }
                     _uiState.update {
                         it.copy(
                             selectedLiveModel = activeModel,
@@ -309,6 +338,26 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
 
                 override fun onToolCall(callId: String, name: String, args: JSONObject) {
                     viewModelScope.launch {
+                        if (name == "look_at_screen") {
+                            if (!_uiState.value.isScreenShareEnabled) {
+                                val offPayload = JSONObject()
+                                    .put("ok", false)
+                                    .put("error", "Screen Vision is currently OFF. Ask the user to tap 'Screen OFF' to turn it ON if they want you to see the screen.")
+                                liveService.sendToolResponse(callId, name, offPayload)
+                                return@launch
+                            }
+                            val acc = com.rajiya.ai.accessibility.RajiyaAccessibilityService.instance
+                            if (acc != null) {
+                                val done = kotlinx.coroutines.CompletableDeferred<ByteArray?>()
+                                withContext(Dispatchers.Main) {
+                                    acc.captureScreenJpegBytes { bytes -> done.complete(bytes) }
+                                }
+                                val jpeg = kotlinx.coroutines.withTimeoutOrNull(2200L) { done.await() }
+                                if (jpeg != null && liveSessionActive) {
+                                    liveService.sendVideoFrame(jpeg)
+                                }
+                            }
+                        }
                         val outcome = withContext(Dispatchers.Main) {
                             deviceActions.execute(name, args)
                         }
@@ -368,6 +417,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun stopLiveSession() {
+        screenShareJob?.cancel()
+        screenShareJob = null
         FloatingOrbService.isListening = false
         liveSessionActive = false
         audioManager.stop()
@@ -387,6 +438,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun stopLiveSessionWithError(errorMsg: String) {
+        screenShareJob?.cancel()
+        screenShareJob = null
         liveSessionActive = false
         audioManager.stop()
         liveService.disconnect(silent = true)
@@ -398,6 +451,156 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 voiceError = errorMsg,
                 statusDetail = "Live voice disconnected"
             )
+        }
+    }
+
+    private var lastAnnouncedNotifId: String = ""
+
+    private fun observeIncomingNotifications() {
+        viewModelScope.launch {
+            RajiyaNotificationListenerService.latestNotif.collect { notif ->
+                if (notif == null) return@collect
+                if (notif.id == lastAnnouncedNotifId) return@collect
+                if (liveSessionActive && _uiState.value.isAutoReadNotifEnabled) {
+                    lastAnnouncedNotifId = notif.id
+                    liveService.sendUserContextMessage(
+                        "New incoming notification from ${notif.appName} by ${notif.sender}: \"${notif.message}\". " +
+                            "Briefly announce this message to the user in Bangla and ask if they want to reply."
+                    )
+                }
+            }
+        }
+    }
+
+    fun saveOwnerGithubToken(token: String) {
+        licenseManager.saveOwnerGithubToken(token)
+        val saved = licenseManager.getOwnerGithubToken().isNotBlank()
+        _uiState.update {
+            it.copy(
+                ownerGithubTokenSaved = saved,
+                ownerLicenseMessage = if (saved) "GitHub Token সেভ হয়েছে!" else "GitHub Token মুছে ফেলা হয়েছে।"
+            )
+        }
+        if (saved) loadOwnerLicenses()
+    }
+
+    fun loadOwnerLicenses() {
+        if (!_uiState.value.licenseStatus.isMaster) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isOwnerLicensesLoading = true, ownerLicenseMessage = "") }
+            val (entries, err) = licenseManager.fetchAllLicenseEntries()
+            _uiState.update {
+                it.copy(
+                    ownerLicenses = entries ?: it.ownerLicenses,
+                    isOwnerLicensesLoading = false,
+                    ownerLicenseMessage = err.orEmpty()
+                )
+            }
+        }
+    }
+
+    fun createOwnerLicense(note: String) {
+        if (!_uiState.value.licenseStatus.isMaster || _uiState.value.isOwnerLicensesLoading) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isOwnerLicensesLoading = true, ownerLicenseMessage = "") }
+            val (created, list, err) = licenseManager.createNewLicense(note)
+            _uiState.update {
+                it.copy(
+                    ownerLicenses = list ?: it.ownerLicenses,
+                    isOwnerLicensesLoading = false,
+                    ownerLicenseMessage = if (created != null) {
+                        "নতুন লাইসেন্স তৈরি হয়েছে: ${created.key}"
+                    } else {
+                        err ?: "লাইসেন্স তৈরি করা যায়নি।"
+                    }
+                )
+            }
+        }
+    }
+
+    fun toggleOwnerLicense(key: String) {
+        if (!_uiState.value.licenseStatus.isMaster || _uiState.value.isOwnerLicensesLoading) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isOwnerLicensesLoading = true, ownerLicenseMessage = "") }
+            val (list, err) = licenseManager.toggleLicenseActive(key)
+            _uiState.update {
+                it.copy(
+                    ownerLicenses = list ?: it.ownerLicenses,
+                    isOwnerLicensesLoading = false,
+                    ownerLicenseMessage = err ?: "স্ট্যাটাস আপডেট হয়েছে।"
+                )
+            }
+        }
+    }
+
+    fun toggleTranslatorMode() {
+        val next = !_uiState.value.isTranslatorMode
+        _uiState.update { it.copy(isTranslatorMode = next) }
+        if (liveSessionActive) {
+            stopLiveSession()
+            startLiveSession()
+        }
+    }
+
+    fun setTranslatorTargetLang(lang: String) {
+        _uiState.update { it.copy(translatorTargetLang = lang) }
+        if (liveSessionActive && _uiState.value.isTranslatorMode) {
+            stopLiveSession()
+            startLiveSession()
+        }
+    }
+
+    fun toggleAutoReadNotif() {
+        val ctx = getApplication<Application>()
+        val next = !_uiState.value.isAutoReadNotifEnabled
+        if (next && !RajiyaNotificationListenerService.isEnabled(ctx)) {
+            _uiState.update {
+                it.copy(
+                    voiceError = "নোটিফিকেশন পড়তে Settings থেকে 'SAGOR AI Notifications' চালু করুন।"
+                )
+            }
+            return
+        }
+        _uiState.update { it.copy(isAutoReadNotifEnabled = next) }
+    }
+
+    fun toggleScreenShare() {
+        val next = !_uiState.value.isScreenShareEnabled
+        if (next && !com.rajiya.ai.accessibility.RajiyaAccessibilityService.isEnabled()) {
+            _uiState.update {
+                it.copy(
+                    voiceError = "স্ক্রিন দেখতে Settings থেকে 'SAGOR AI Navigation' (Accessibility) চালু করুন।"
+                )
+            }
+            return
+        }
+        com.rajiya.ai.accessibility.RajiyaAccessibilityService.isScreenVisionEnabled = next
+        _uiState.update { it.copy(isScreenShareEnabled = next) }
+        if (next && liveSessionActive) {
+            startScreenShareLoop()
+        } else {
+            screenShareJob?.cancel()
+            screenShareJob = null
+        }
+    }
+
+    private fun startScreenShareLoop() {
+        screenShareJob?.cancel()
+        screenShareJob = viewModelScope.launch(Dispatchers.IO) {
+            while (liveSessionActive && _uiState.value.isScreenShareEnabled) {
+                val acc = com.rajiya.ai.accessibility.RajiyaAccessibilityService.instance
+                if (acc != null) {
+                    val done = kotlinx.coroutines.CompletableDeferred<ByteArray?>()
+                    withContext(Dispatchers.Main) {
+                        acc.captureScreenJpegBytes { bytes -> done.complete(bytes) }
+                    }
+                    val jpeg = kotlinx.coroutines.withTimeoutOrNull(2000L) { done.await() }
+                    if (jpeg != null && liveSessionActive && _uiState.value.isScreenShareEnabled) {
+                        liveService.sendVideoFrame(jpeg)
+                    }
+                }
+                kotlinx.coroutines.delay(2500L)
+            }
         }
     }
 
@@ -435,11 +638,14 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         imageBitmap: Bitmap? = null
     ) {
         val ctx = getApplication<Application>()
-        val isVideoUri = imageUri != null && (ctx.contentResolver.getType(imageUri)?.startsWith("video/") == true)
+        val uriMime = if (imageUri != null) ctx.contentResolver.getType(imageUri).orEmpty() else ""
+        val isVideoUri = imageUri != null && uriMime.startsWith("video/")
+        val isDocUri = imageUri != null && (uriMime == "application/pdf" || uriMime.startsWith("text/"))
         val hasMedia = imageUri != null || imageBitmap != null
         val prompt = rawText.trim().ifEmpty {
             when {
                 isVideoUri -> "এই ভিডিওটি সুন্দর ও আকর্ষণীয়ভাবে এডিট করে দিন।"
+                isDocUri -> "এই ডকুমেন্টটি পড়ে বাংলায় সহজ সারাংশ ও মূল পয়েন্ট বুঝিয়ে দাও।"
                 hasMedia -> "এই ছবিটি বিশ্লেষণ করে বিস্তারিত বলুন।"
                 else -> ""
             }
@@ -490,6 +696,49 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                     historyContext = historySnapshot,
                     inputVideoBase64 = prepVideo.base64Data,
                     inputVideoMimeType = prepVideo.mimeType
+                )
+            } else if (isDocUri && imageUri != null) {
+                val docB64 = withContext(Dispatchers.IO) {
+                    try {
+                        val bytes = ctx.contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
+                        if (bytes != null && bytes.size <= 10 * 1024 * 1024) {
+                            android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                        } else null
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                if (docB64 == null) {
+                    val errMsg = ChatMessage(
+                        id = "${System.currentTimeMillis()}_e",
+                        isUser = false,
+                        text = "ডকুমেন্ট ফাইলটি পড়া যায়নি অথবা ১০ MB-এর বেশি বড়।",
+                        timestamp = nowTime(),
+                        isError = true,
+                        failedPrompt = prompt
+                    )
+                    val nextList = _uiState.value.chatMessages + errMsg
+                    chatRepo.saveMessages(nextList)
+                    _uiState.update { it.copy(chatMessages = nextList, isChatLoading = false) }
+                    return@launch
+                }
+                val docName = imageUri.lastPathSegment?.substringAfterLast('/') ?: "document"
+                val userMsg = ChatMessage(
+                    id = "${System.currentTimeMillis()}_u",
+                    isUser = true,
+                    text = "📄 [$docName]\n$prompt",
+                    timestamp = nowTime()
+                )
+                val updatedWithUser = historySnapshot + userMsg
+                chatRepo.saveMessages(updatedWithUser)
+                _uiState.update { it.copy(chatMessages = updatedWithUser) }
+
+                requestGeminiReply(
+                    prompt = prompt,
+                    historyContext = historySnapshot,
+                    documentBase64 = docB64,
+                    documentMimeType = uriMime,
+                    documentName = docName
                 )
             } else {
                 val prepared = withContext(Dispatchers.IO) {
@@ -544,6 +793,9 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         prompt: String,
         historyContext: List<ChatMessage>,
         imageBase64: String? = null,
+        documentBase64: String? = null,
+        documentMimeType: String? = null,
+        documentName: String? = null,
         inputVideoBase64: String? = null,
         inputVideoMimeType: String = "video/mp4"
     ) {
@@ -555,6 +807,9 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
             history = historyContext,
             userMessage = prompt,
             imageBase64 = imageBase64,
+            documentBase64 = documentBase64,
+            documentMimeType = documentMimeType,
+            documentName = documentName,
             inputVideoBase64 = inputVideoBase64,
             inputVideoMimeType = inputVideoMimeType,
             useWebSearch = state.isWebSearchEnabled,

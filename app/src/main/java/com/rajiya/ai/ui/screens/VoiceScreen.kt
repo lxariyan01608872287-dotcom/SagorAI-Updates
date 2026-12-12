@@ -84,6 +84,7 @@ fun VoiceScreen(
     uiState: RajiyaUiState,
     onStartLiveSession: () -> Unit,
     onStopLiveSession: () -> Unit,
+    onToggleScreenShare: () -> Unit,
     onInterruptSpeaking: () -> Unit,
     onClearError: () -> Unit,
     onAppBackgrounded: () -> Unit,
@@ -180,8 +181,84 @@ fun VoiceScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            // Voice State Pill
-            VoiceStatePill(uiState.voiceState)
+            // Voice State Pill + Screen Vision Toggle
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                VoiceStatePill(uiState.voiceState)
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (uiState.isScreenShareEnabled) EmeraldReady.copy(alpha = 0.16f) else HudSurface.copy(alpha = 0.88f),
+                    border = BorderStroke(1.dp, if (uiState.isScreenShareEnabled) EmeraldReady else HudBorder),
+                    modifier = Modifier.clickable { onToggleScreenShare() }
+                ) {
+                    Text(
+                        text = if (uiState.isScreenShareEnabled) "👁 Screen ON" else "👁 Screen OFF",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (uiState.isScreenShareEnabled) EmeraldReady else InkSecondary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (uiState.isTranslatorMode) ArcCyan.copy(alpha = 0.2f) else HudSurface,
+                    border = BorderStroke(1.dp, if (uiState.isTranslatorMode) ArcCyan else HudBorder),
+                    modifier = Modifier.clickable { onToggleTranslatorMode() }
+                ) {
+                    Text(
+                        text = if (uiState.isTranslatorMode) "🌐 Translate: ${uiState.translatorTargetLang}" else "🌐 Translate OFF",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (uiState.isTranslatorMode) ArcCyan else InkSecondary,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                    )
+                }
+
+                if (uiState.isTranslatorMode) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = HudSurface,
+                        border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.6f)),
+                        modifier = Modifier.clickable {
+                            val langs = listOf("English", "Arabic", "Hindi", "Malay")
+                            val nextIdx = (langs.indexOf(uiState.translatorTargetLang) + 1) % langs.size
+                            onSelectTranslatorLang(langs[nextIdx])
+                        }
+                    ) {
+                        Text(
+                            text = "↻ Lang",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ArcCyan,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (uiState.isAutoReadNotifEnabled) EmeraldReady.copy(alpha = 0.18f) else HudSurface,
+                    border = BorderStroke(1.dp, if (uiState.isAutoReadNotifEnabled) EmeraldReady else HudBorder),
+                    modifier = Modifier.clickable { onToggleAutoReadNotif() }
+                ) {
+                    Text(
+                        text = if (uiState.isAutoReadNotifEnabled) "🔔 Notif ON" else "🔔 Notif OFF",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (uiState.isAutoReadNotifEnabled) EmeraldReady else InkSecondary,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                    )
+                }
+            }
 
             if (isSessionActive) {
                 Spacer(Modifier.height(6.dp))

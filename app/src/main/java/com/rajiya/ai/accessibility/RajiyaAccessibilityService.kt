@@ -2,8 +2,14 @@ package com.rajiya.ai.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Path
+import android.graphics.Bitmap
 import android.graphics.Rect
+import android.view.Display
+import java.io.ByteArrayOutputStream
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -50,6 +56,222 @@ class RajiyaAccessibilityService : AccessibilityService() {
     }
 
     fun getActivePackageName(): String? = rootInActiveWindow?.packageName?.toString()
+
+    fun readVisibleScreenText(): String {
+        val root = rootInActiveWindow ?: return ""
+        val lines = LinkedHashSet<String>()
+        val nodes = mutableListOf<AccessibilityNodeInfo>()
+        collectNodes(root, nodes)
+        for (n in nodes) {
+            val t = n.text?.toString()?.trim().orEmpty()
+            val d = n.contentDescription?.toString()?.trim().orEmpty()
+            if (t.isNotBlank() && t.length <= 240) lines.add(t)
+            if (d.isNotBlank() && d.length <= 240) lines.add(d)
+            if (lines.size >= 60) break
+        }
+        return lines.joinToString(" | ")
+    }
+
+    fun captureScreenJpegBytes(onResult: (ByteArray?) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            onResult(null)
+            return
+        }
+        try {
+            takeScreenshot(
+                Display.DEFAULT_DISPLAY,
+                mainExecutor,
+                object : TakeScreenshotCallback {
+                    override fun onSuccess(screenshot: ScreenshotResult) {
+                        var hwBitmap: Bitmap? = null
+                        var swBitmap: Bitmap? = null
+                        var scaledBitmap: Bitmap? = null
+                        try {
+                            val buffer = screenshot.hardwareBuffer
+                            hwBitmap = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                            buffer.close()
+                            if (hwBitmap == null) {
+                                onResult(null)
+                                return
+                            }
+                            swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                            if (swBitmap == null) {
+                                onResult(null)
+                                return
+                            }
+                            val targetW = 720
+                            val finalBmp = if (swBitmap.width > targetW) {
+                                val targetH = (swBitmap.height * (targetW.toFloat() / swBitmap.width)).toInt().coerceAtLeast(1)
+                                scaledBitmap = Bitmap.createScaledBitmap(swBitmap, targetW, targetH, true)
+                                scaledBitmap
+                            } else {
+                                swBitmap
+                            }
+                            val baos = ByteArrayOutputStream()
+                            finalBmp.compress(Bitmap.CompressFormat.JPEG, 65, baos)
+                            onResult(baos.toByteArray())
+                        } catch (_: Exception) {
+                            onResult(null)
+                        } finally {
+                            try { scaledBitmap?.recycle() } catch (_: Exception) {}
+                            try { swBitmap?.recycle() } catch (_: Exception) {}
+                            try { hwBitmap?.recycle() } catch (_: Exception) {}
+                        }
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        onResult(null)
+                    }
+                }
+            )
+        } catch (_: Exception) {
+            onResult(null)
+        }
+    }
+
+    fun typeTextInCurrentApp(
+        text: String,
+        fieldHint: String = "",
+        submit: Boolean = false
+    ): Pair<Boolean, String> {
+        val cleanText = text
+        if (cleanText.isEmpty()) return false to "Text to type is empty."
+        val root = rootInActiveWindow ?: return false to "No active app window found."
+
+        val nodes = mutableListOf<AccessibilityNodeInfo>()
+        collectNodes(root, nodes)
+
+        fun isInputCandidate(n: AccessibilityNodeInfo): Boolean {
+            if (!n.isEnabled) return false
+            if (n.isEditable) return true
+            val cls = n.className?.toString().orEmpty()
+            return cls.contains("EditText", ignoreCase = true) ||
+                cls.contains("AutoCompleteTextView", ignoreCase = true)
+        }
+
+        val hintClean = fieldHint.trim()
+        var target: AccessibilityNodeInfo? = null
+
+        if (hintClean.isNotEmpty()) {
+            target = nodes.firstOrNull { n ->
+                if (!isInputCandidate(n)) return@firstOrNull false
+                val txt = n.text?.toString().orEmpty()
+                val desc = n.contentDescription?.toString().orEmpty()
+                val id = n.viewIdResourceName.orEmpty()
+                val hint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    n.hintText?.toString().orEmpty()
+                } else ""
+                txt.contains(hintClean, ignoreCase = true) ||
+                    desc.contains(hintClean, ignoreCase = true) ||
+                    id.contains(hintClean, ignoreCase = true) ||
+                    hint.contains(hintClean, ignoreCase = true)
+            }
+        }
+
+        if (target == null) {
+            val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            if (focused != null && isInputCandidate(focused)) {
+                target = focused
+            }
+        }
+
+        if (target == null) {
+            val candidates = nodes.filter { isInputCandidate(it) }
+            if (candidates.isNotEmpty()) {
+                val rect = Rect()
+                target = candidates.maxByOrNull {
+                    it.getBoundsInScreen(rect)
+                    rect.bottom
+                }
+            }
+        }
+
+        if (target == null) {
+            return false to "No text input field found on the current screen. Tap a text box first or ask me to tap it."
+        }
+
+        target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+
+        var typed = setNodeText(target, cleanText)
+        if (!typed) {
+            try {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("sagor_input", cleanText))
+                    typed = target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        if (!typed) {
+            return false to "Found input field, but this app blocked automatic text entry."
+        }
+
+        if (submit) {
+            mainHandler.postDelayed({
+                var submitted = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    submitted = target.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+                }
+                if (!submitted) {
+                    val rNow = rootInActiveWindow ?: return@postDelayed
+                    val sendBtn = findSendButtonNode(rNow) ?: findSubmitButtonNode(rNow)
+                    if (sendBtn != null) {
+                        clickNodeOrParent(sendBtn)
+                    }
+                }
+            }, 280L)
+        }
+
+        return true to if (submit) "Typed text and submitted." else "Typed text into the active app."
+    }
+
+    fun tapTextOrButton(targetText: String): Boolean {
+        val clean = targetText.trim()
+        if (clean.isEmpty()) return false
+        val root = rootInActiveWindow ?: return false
+        val nodes = mutableListOf<AccessibilityNodeInfo>()
+        collectNodes(root, nodes)
+
+        val exact = nodes.firstOrNull { n ->
+            val txt = n.text?.toString()?.trim().orEmpty()
+            val desc = n.contentDescription?.toString()?.trim().orEmpty()
+            txt.equals(clean, ignoreCase = true) || desc.equals(clean, ignoreCase = true)
+        }
+        val match = exact ?: nodes.firstOrNull { n ->
+            val txt = n.text?.toString()?.trim().orEmpty()
+            val desc = n.contentDescription?.toString()?.trim().orEmpty()
+            txt.contains(clean, ignoreCase = true) || desc.contains(clean, ignoreCase = true)
+        } ?: return false
+
+        if (clickNodeOrParent(match)) return true
+
+        val rect = Rect()
+        match.getBoundsInScreen(rect)
+        if (rect.width() <= 0 || rect.height() <= 0) return false
+        val path = Path().apply { moveTo(rect.centerX().toFloat(), rect.centerY().toFloat()) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 60L))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    private fun findSubmitButtonNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val nodes = mutableListOf<AccessibilityNodeInfo>()
+        collectNodes(root, nodes)
+        val keywords = listOf("search", "go", "done", "post", "comment", "reply", "next", "সার্চ", "খুঁজুন", "পোস্ট")
+        return nodes.firstOrNull { n ->
+            if (n.isEditable) return@firstOrNull false
+            val id = n.viewIdResourceName?.lowercase().orEmpty()
+            val txt = n.text?.toString()?.lowercase().orEmpty()
+            val desc = n.contentDescription?.toString()?.lowercase().orEmpty()
+            (n.isClickable || n.parent?.isClickable == true) && keywords.any { kw ->
+                id.contains(kw) || txt == kw || desc.contains(kw)
+            }
+        }
+    }
 
     fun performSwipeUp(): Boolean {
         val dm = resources.displayMetrics
@@ -332,6 +554,9 @@ class RajiyaAccessibilityService : AccessibilityService() {
         @Volatile
         var instance: RajiyaAccessibilityService? = null
             private set
+
+        @Volatile
+        var isScreenVisionEnabled: Boolean = false
 
         fun isEnabled(): Boolean = instance != null
     }

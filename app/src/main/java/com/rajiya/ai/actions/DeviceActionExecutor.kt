@@ -13,7 +13,10 @@ import android.os.Build
 import android.provider.AlarmClock
 import android.provider.Settings
 import com.rajiya.ai.accessibility.RajiyaAccessibilityService
+import com.rajiya.ai.data.ContactsHelper
 import com.rajiya.ai.data.PersonalMemoryRepository
+import com.rajiya.ai.notifications.RajiyaNotificationListenerService
+import com.rajiya.ai.notifications.ReminderScheduler
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -44,14 +47,30 @@ class DeviceActionExecutor(
                     seconds = args.optInt("seconds", 60),
                     label = args.optString("label", "SAGOR Timer")
                 )
-                "dial_phone" -> dialPhone(args.optString("phone_number", ""))
+                "dial_phone" -> dialPhone(
+                    phoneNumber = args.optString("phone_number", ""),
+                    contactName = args.optString("contact_name", ""),
+                    directCall = args.optBoolean("direct_call", true)
+                )
                 "open_sms" -> openSms(
                     phoneNumber = args.optString("phone_number", ""),
                     message = args.optString("message", "")
                 )
                 "open_whatsapp" -> openWhatsApp(
                     phoneNumber = args.optString("phone_number", ""),
+                    contactName = args.optString("contact_name", ""),
                     message = args.optString("message", "")
+                )
+                "read_notifications" -> readNotifications(args.optString("app_name", ""))
+                "reply_notification" -> replyNotification(
+                    sender = args.optString("sender", ""),
+                    message = args.optString("message", "")
+                )
+                "set_smart_reminder" -> setSmartReminder(
+                    title = args.optString("title", ""),
+                    hour = if (args.has("hour")) args.optInt("hour") else null,
+                    minute = if (args.has("minute")) args.optInt("minute") else null,
+                    delayMinutes = if (args.has("delay_minutes")) args.optInt("delay_minutes") else null
                 )
                 "open_app" -> openApp(args.optString("app_name", ""))
                 "play_youtube_song" -> playYouTubeSong(args.optString("query", ""))
@@ -71,6 +90,13 @@ class DeviceActionExecutor(
                 "previous_video" -> previousVideo(args.optString("mode", "auto"))
                 "pause_or_play_video" -> pauseOrPlayVideo()
                 "scroll_screen" -> scrollScreen(args.optString("direction", "down"))
+                "look_at_screen" -> lookAtScreen()
+                "type_text" -> typeTextInApp(
+                    text = args.optString("text", ""),
+                    fieldHint = args.optString("field_hint", ""),
+                    submit = args.optBoolean("submit", false)
+                )
+                "tap_on_screen" -> tapOnScreen(args.optString("target", ""))
                 "run_termux_command" -> runTermuxCommand(
                     command = args.optString("command", ""),
                     workdir = args.optString("workdir", "/data/data/com.termux/files/home"),
@@ -101,6 +127,133 @@ class DeviceActionExecutor(
                 payload = JSONObject().put("ok", false).put("error", msg)
             )
         }
+    }
+
+    private fun typeTextInApp(text: String, fieldHint: String, submit: Boolean): ActionOutcome {
+        val service = RajiyaAccessibilityService.instance
+            ?: return ActionOutcome(
+                success = false,
+                summary = "Enable 'SAGOR AI Navigation' in Accessibility Settings to type in apps",
+                payload = JSONObject()
+                    .put("ok", false)
+                    .put("error", "Accessibility service 'SAGOR AI Navigation' is not enabled.")
+            )
+        val (ok, detail) = service.typeTextInCurrentApp(text = text, fieldHint = fieldHint, submit = submit)
+        return ActionOutcome(
+            success = ok,
+            summary = detail,
+            payload = JSONObject()
+                .put("ok", ok)
+                .put("active_app", service.getActivePackageName().orEmpty())
+                .put("detail", detail)
+        )
+    }
+
+    private fun tapOnScreen(target: String): ActionOutcome {
+        val service = RajiyaAccessibilityService.instance
+            ?: return ActionOutcome(
+                success = false,
+                summary = "Enable 'SAGOR AI Navigation' in Accessibility Settings to tap on screen",
+                payload = JSONObject()
+                    .put("ok", false)
+                    .put("error", "Accessibility service 'SAGOR AI Navigation' is not enabled.")
+            )
+        val ok = service.tapTextOrButton(target)
+        return ActionOutcome(
+            success = ok,
+            summary = if (ok) "Tapped '$target'" else "Could not find '$target' on screen",
+            payload = JSONObject()
+                .put("ok", ok)
+                .put("target", target)
+        )
+    }
+
+    private fun readNotifications(appName: String): ActionOutcome {
+        if (!RajiyaNotificationListenerService.isEnabled(context)) {
+            return ActionOutcome(
+                false,
+                "Enable Notification Access in Settings to read notifications",
+                JSONObject().put("ok", false).put("error", "Notification access is not enabled. Ask user to turn on 'SAGOR AI Notifications' in Settings.")
+            )
+        }
+        val items = RajiyaNotificationListenerService.getRecent(appName, limit = 6)
+        if (items.isEmpty()) {
+            return ActionOutcome(
+                true,
+                "No recent notifications",
+                JSONObject().put("ok", true).put("count", 0).put("notifications", JSONArray())
+            )
+        }
+        val arr = JSONArray()
+        items.forEach { n ->
+            arr.put(
+                JSONObject()
+                    .put("app", n.appName)
+                    .put("sender", n.sender)
+                    .put("message", n.message)
+                    .put("can_reply", n.replyAction != null)
+            )
+        }
+        return ActionOutcome(
+            true,
+            "Read ${items.size} recent notifications",
+            JSONObject().put("ok", true).put("count", items.size).put("notifications", arr)
+        )
+    }
+
+    private fun replyNotification(sender: String, message: String): ActionOutcome {
+        if (!RajiyaNotificationListenerService.isEnabled(context)) {
+            return ActionOutcome(
+                false,
+                "Enable Notification Access in Settings to reply",
+                JSONObject().put("ok", false).put("error", "Notification access is not enabled.")
+            )
+        }
+        val (ok, detail) = RajiyaNotificationListenerService.replyToSender(context, sender, message)
+        return ActionOutcome(
+            success = ok,
+            summary = detail,
+            payload = JSONObject().put("ok", ok).put("detail", detail)
+        )
+    }
+
+    private fun setSmartReminder(title: String, hour: Int?, minute: Int?, delayMinutes: Int?): ActionOutcome {
+        val (ok, detail) = ReminderScheduler.schedule(context, title, hour, minute, delayMinutes)
+        return ActionOutcome(
+            success = ok,
+            summary = detail,
+            payload = JSONObject().put("ok", ok).put("detail", detail)
+        )
+    }
+
+    private fun lookAtScreen(): ActionOutcome {
+        if (!RajiyaAccessibilityService.isScreenVisionEnabled) {
+            return ActionOutcome(
+                success = false,
+                summary = "Screen Vision is OFF. Tap '👁 Screen OFF' to turn it ON.",
+                payload = JSONObject()
+                    .put("ok", false)
+                    .put("error", "Screen Vision is currently OFF.")
+            )
+        }
+        val service = RajiyaAccessibilityService.instance
+            ?: return ActionOutcome(
+                success = false,
+                summary = "Enable 'SAGOR AI Navigation' in Accessibility Settings to see the screen",
+                payload = JSONObject()
+                    .put("ok", false)
+                    .put("error", "Accessibility service 'SAGOR AI Navigation' is not enabled.")
+            )
+        val pkg = service.getActivePackageName().orEmpty()
+        val visibleText = service.readVisibleScreenText()
+        return ActionOutcome(
+            success = true,
+            summary = "Reading phone screen",
+            payload = JSONObject()
+                .put("ok", true)
+                .put("active_app", pkg)
+                .put("visible_text", visibleText)
+        )
     }
 
     private fun savePersonalMemory(category: String, content: String): ActionOutcome {
@@ -236,22 +389,46 @@ class DeviceActionExecutor(
         )
     }
 
-    private fun dialPhone(phoneNumber: String): ActionOutcome {
-        val cleaned = phoneNumber.trim()
-        if (cleaned.isEmpty()) {
-            return ActionOutcome(
-                false,
-                "Phone number missing",
-                JSONObject().put("ok", false).put("error", "Phone number is required.")
-            )
+    private fun dialPhone(phoneNumber: String, contactName: String = "", directCall: Boolean = true): ActionOutcome {
+        var cleaned = phoneNumber.trim()
+        var resolvedName = contactName.trim()
+
+        if (cleaned.isEmpty() || !cleaned.any { it.isDigit() }) {
+            val query = resolvedName.ifBlank { cleaned }
+            if (query.isEmpty()) {
+                return ActionOutcome(
+                    false,
+                    "Phone number or contact name missing",
+                    JSONObject().put("ok", false).put("error", "Phone number or contact name is required.")
+                )
+            }
+            if (!ContactsHelper.hasContactsPermission(context)) {
+                return ActionOutcome(
+                    false,
+                    "Contacts permission needed to find '$query'",
+                    JSONObject().put("ok", false).put("error", "Please grant Contacts permission in App Settings to call by contact name.")
+                )
+            }
+            val match = ContactsHelper.findBestContact(context, query)
+                ?: return ActionOutcome(
+                    false,
+                    "No contact found for '$query'",
+                    JSONObject().put("ok", false).put("error", "Could not find any contact named '$query'.")
+                )
+            cleaned = match.phoneNumber
+            resolvedName = match.name
         }
-        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$cleaned"))
+
+        val useDirectCall = directCall && ContactsHelper.hasCallPermission(context)
+        val action = if (useDirectCall) Intent.ACTION_CALL else Intent.ACTION_DIAL
+        val intent = Intent(action, Uri.parse("tel:${Uri.encode(cleaned)}"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
+        val label = if (resolvedName.isNotEmpty()) "$resolvedName ($cleaned)" else cleaned
         return ActionOutcome(
             true,
-            "Opened dialer for $cleaned",
-            JSONObject().put("ok", true).put("phone_number", cleaned)
+            if (useDirectCall) "Calling $label" else "Opened dialer for $label",
+            JSONObject().put("ok", true).put("phone_number", cleaned).put("contact_name", resolvedName)
         )
     }
 
@@ -272,8 +449,15 @@ class DeviceActionExecutor(
         )
     }
 
-    private fun openWhatsApp(phoneNumber: String, message: String): ActionOutcome {
-        val digits = phoneNumber.replace(Regex("[^0-9+]"), "")
+    private fun openWhatsApp(phoneNumber: String, contactName: String = "", message: String): ActionOutcome {
+        var rawNumber = phoneNumber.trim()
+        if (rawNumber.replace(Regex("[^0-9+]"), "").isBlank() && contactName.isNotBlank()) {
+            val match = ContactsHelper.findBestContact(context, contactName)
+            if (match != null) {
+                rawNumber = match.phoneNumber
+            }
+        }
+        val digits = rawNumber.replace(Regex("[^0-9+]"), "")
         if (digits.isNotBlank()) {
             val normalized = if (digits.startsWith("01") && digits.length == 11) {
                 "88$digits"
@@ -822,12 +1006,12 @@ class DeviceActionExecutor(
                 put(
                     fn(
                         name = "dial_phone",
-                        description = "Open the phone dialer with a phone number ready to call.",
-                        properties = JSONObject().put(
-                            "phone_number",
-                            JSONObject().put("type", "STRING").put("description", "Phone number to dial")
-                        ),
-                        required = listOf("phone_number")
+                        description = "Call a contact by name from the phone's contacts list (e.g. Ammu, Rahim) or dial a phone number directly.",
+                        properties = JSONObject()
+                            .put("phone_number", JSONObject().put("type", "STRING").put("description", "Phone number if known"))
+                            .put("contact_name", JSONObject().put("type", "STRING").put("description", "Contact name to search in phone contacts"))
+                            .put("direct_call", JSONObject().put("type", "BOOLEAN").put("description", "true to place the call directly")),
+                        required = emptyList()
                     )
                 )
                 put(
@@ -843,11 +1027,43 @@ class DeviceActionExecutor(
                 put(
                     fn(
                         name = "open_whatsapp",
-                        description = "Open WhatsApp or start a WhatsApp chat with a phone number and optional message.",
+                        description = "Open WhatsApp or start a WhatsApp chat with a contact name or phone number and optional message.",
                         properties = JSONObject()
                             .put("phone_number", JSONObject().put("type", "STRING").put("description", "Optional phone number"))
+                            .put("contact_name", JSONObject().put("type", "STRING").put("description", "Optional contact name from phone contacts"))
                             .put("message", JSONObject().put("type", "STRING").put("description", "Optional prefilled message")),
                         required = emptyList()
+                    )
+                )
+                put(
+                    fn(
+                        name = "read_notifications",
+                        description = "Read recent incoming notifications (WhatsApp, Messenger, SMS, Telegram, etc.).",
+                        properties = JSONObject()
+                            .put("app_name", JSONObject().put("type", "STRING").put("description", "Optional app filter like WhatsApp or Messenger")),
+                        required = emptyList()
+                    )
+                )
+                put(
+                    fn(
+                        name = "reply_notification",
+                        description = "Reply directly in the background to an incoming WhatsApp, Messenger, Telegram, or SMS notification.",
+                        properties = JSONObject()
+                            .put("sender", JSONObject().put("type", "STRING").put("description", "Sender name or app name"))
+                            .put("message", JSONObject().put("type", "STRING").put("description", "Reply message text")),
+                        required = listOf("message")
+                    )
+                )
+                put(
+                    fn(
+                        name = "set_smart_reminder",
+                        description = "Schedule a smart reminder notification/alert at a specific time (24h hour/minute) or after delay_minutes.",
+                        properties = JSONObject()
+                            .put("title", JSONObject().put("type", "STRING").put("description", "What to remind the user about"))
+                            .put("hour", JSONObject().put("type", "INTEGER").put("description", "Optional 24-hour (0-23)"))
+                            .put("minute", JSONObject().put("type", "INTEGER").put("description", "Optional minute (0-59)"))
+                            .put("delay_minutes", JSONObject().put("type", "INTEGER").put("description", "Optional minutes from now (e.g. 15)")),
+                        required = listOf("title")
                     )
                 )
                 put(
@@ -975,6 +1191,34 @@ class DeviceActionExecutor(
                             .put("workdir", JSONObject().put("type", "STRING").put("description", "Working directory (default /data/data/com.termux/files/home)"))
                             .put("background", JSONObject().put("type", "BOOLEAN").put("description", "true to run silently in background, false to open terminal")),
                         required = listOf("command")
+                    )
+                )
+                put(
+                    fn(
+                        name = "type_text",
+                        description = "Type any text into the currently open app (WhatsApp, Messenger, Facebook, Chrome, YouTube, Notes, Gmail, etc.). Use whenever the user asks to type, write, search, comment, or fill a box in the current app.",
+                        properties = JSONObject()
+                            .put("text", JSONObject().put("type", "STRING").put("description", "Exact text to type"))
+                            .put("field_hint", JSONObject().put("type", "STRING").put("description", "Optional label/hint of the input field if multiple exist"))
+                            .put("submit", JSONObject().put("type", "BOOLEAN").put("description", "true to press Enter or tap Send/Search after typing")),
+                        required = listOf("text")
+                    )
+                )
+                put(
+                    fn(
+                        name = "tap_on_screen",
+                        description = "Tap a button, tab, link, or text element currently visible on the phone screen by its visible label.",
+                        properties = JSONObject()
+                            .put("target", JSONObject().put("type", "STRING").put("description", "Visible text or button label to tap")),
+                        required = listOf("target")
+                    )
+                )
+                put(
+                    fn(
+                        name = "look_at_screen",
+                        description = "Look at and read what is currently displayed on the user's phone screen (screenshot + visible text). Call this whenever the user asks what is on their screen, asks to read/translate/solve something on screen, or says স্ক্রিনে কী আছে / স্ক্রিন দেখো / এটা পড়ে শোনাও.",
+                        properties = JSONObject(),
+                        required = emptyList()
                     )
                 )
             }

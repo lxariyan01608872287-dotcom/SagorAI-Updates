@@ -40,6 +40,18 @@ object GeminiChatService {
         "When an image is provided, analyze it carefully (translate text, solve math/code, or explain objects clearly). " +
         "When web search is available for current news, weather, scores, or prices, provide accurate up-to-date answers."
 
+    private fun isRetryableModelError(msg: String): Boolean {
+        return msg.contains("unavailable", ignoreCase = true) ||
+            msg.contains("429", ignoreCase = true) ||
+            msg.contains("503", ignoreCase = true) ||
+            msg.contains("500", ignoreCase = true) ||
+            msg.contains("quota", ignoreCase = true) ||
+            msg.contains("high demand", ignoreCase = true) ||
+            msg.contains("overloaded", ignoreCase = true) ||
+            msg.contains("temporarily", ignoreCase = true) ||
+            msg.contains("try again later", ignoreCase = true)
+    }
+
     private val IMAGE_EDIT_MODELS = listOf(
         "gemini-2.5-flash-image",
         "gemini-nano-banana-2.1",
@@ -53,6 +65,9 @@ object GeminiChatService {
         history: List<ChatMessage>,
         userMessage: String,
         imageBase64: String? = null,
+        documentBase64: String? = null,
+        documentMimeType: String? = null,
+        documentName: String? = null,
         inputVideoBase64: String? = null,
         inputVideoMimeType: String = "video/mp4",
         useWebSearch: Boolean = true,
@@ -129,8 +144,21 @@ object GeminiChatService {
                 )
             }
 
+            val docTextPrefix = if (!documentBase64.isNullOrBlank() && documentMimeType?.startsWith("text/") == true) {
+                try {
+                    val decoded = android.util.Base64.decode(documentBase64, android.util.Base64.DEFAULT).toString(Charsets.UTF_8)
+                    "Document (${documentName ?: "file.txt"}):\n$decoded\n\n"
+                } catch (_: Exception) {
+                    ""
+                }
+            } else ""
+
+            val effectivePrompt = (docTextPrefix + userMessage.ifBlank {
+                if (!documentBase64.isNullOrBlank()) "এই ডকুমেন্টটি পড়ে বাংলায় সহজ সারাংশ, মূল পয়েন্ট এবং দরকারি তথ্য বুঝিয়ে দাও।" else userMessage
+            }).trim()
+
             val userParts = JSONArray().apply {
-                put(JSONObject().apply { put("text", userMessage) })
+                put(JSONObject().apply { put("text", effectivePrompt) })
                 if (!imageBase64.isNullOrBlank()) {
                     put(
                         JSONObject().put(
@@ -138,6 +166,16 @@ object GeminiChatService {
                             JSONObject()
                                 .put("mimeType", "image/jpeg")
                                 .put("data", imageBase64)
+                        )
+                    )
+                }
+                if (!documentBase64.isNullOrBlank() && documentMimeType == "application/pdf") {
+                    put(
+                        JSONObject().put(
+                            "inlineData",
+                            JSONObject()
+                                .put("mimeType", "application/pdf")
+                                .put("data", documentBase64)
                         )
                     )
                 }
@@ -150,7 +188,7 @@ object GeminiChatService {
                 }
             )
 
-            val useSearchTool = useWebSearch && imageBase64.isNullOrBlank() && !looksLikeDeviceCommand(userMessage)
+            val useSearchTool = useWebSearch && imageBase64.isNullOrBlank() && documentBase64.isNullOrBlank() && !looksLikeDeviceCommand(userMessage)
             val searchTools = JSONArray().put(JSONObject().put("googleSearch", JSONObject()))
             val actionTools = DeviceActionExecutor.buildToolsJsonArray()
 
@@ -181,20 +219,15 @@ object GeminiChatService {
                 firstResponse = postGenerateContent(trimmedKey, activeModel, systemText, contentsArray, selectedTools, null)
             }
 
-            // Auto-fallback if selected model is unavailable (404) or hits quota limit (429)
-            if (firstResponse is ChatApiResult.Failure && (
-                firstResponse.errorMessage.contains("unavailable", ignoreCase = true) ||
-                firstResponse.errorMessage.contains("429", ignoreCase = true) ||
-                firstResponse.errorMessage.contains("quota", ignoreCase = true)
-            )) {
-                val fallbacks = if (firstResponse.errorMessage.contains("429", ignoreCase = true) ||
-                    firstResponse.errorMessage.contains("quota", ignoreCase = true)
-                ) {
-                    listOf("gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash-lite")
-                } else {
-                    listOf("gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-flash-lite-latest")
-                }
-                    .filterNot { it.equals(activeModel, ignoreCase = true) }
+            // Auto-fallback if selected model is unavailable (404), hits quota (429), or high demand (503)
+            if (firstResponse is ChatApiResult.Failure && isRetryableModelError(firstResponse.errorMessage)) {
+                val fallbacks = listOf(
+                    "gemini-2.5-flash",
+                    "gemini-3.5-flash-lite",
+                    "gemini-flash-lite-latest",
+                    "gemini-2.5-flash-lite",
+                    "gemini-flash-latest"
+                ).filterNot { it.equals(activeModel, ignoreCase = true) }
                 for (fb in fallbacks) {
                     activeModel = fb
                     val fbConfig = if (activeModel.contains("2.5-flash", ignoreCase = true)) {
@@ -207,7 +240,7 @@ object GeminiChatService {
                         firstResponse = postGenerateContent(trimmedKey, activeModel, systemText, contentsArray, selectedTools, null)
                     }
                     if (firstResponse is ChatApiResult.Success ||
-                        (firstResponse is ChatApiResult.Failure && !firstResponse.errorMessage.contains("unavailable", ignoreCase = true) && !firstResponse.errorMessage.contains("429", ignoreCase = true) && !firstResponse.errorMessage.contains("quota", ignoreCase = true))
+                        (firstResponse is ChatApiResult.Failure && !isRetryableModelError(firstResponse.errorMessage))
                     ) {
                         break
                     }

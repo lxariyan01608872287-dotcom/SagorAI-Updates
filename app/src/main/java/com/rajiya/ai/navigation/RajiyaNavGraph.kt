@@ -136,6 +136,10 @@ fun RajiyaNavGraph(
                     uiState = uiState,
                     onStartLiveSession = vm::startLiveSession,
                     onStopLiveSession = vm::stopLiveSession,
+                    onToggleScreenShare = vm::toggleScreenShare,
+                    onToggleTranslatorMode = vm::toggleTranslatorMode,
+                    onSelectTranslatorLang = vm::setTranslatorTargetLang,
+                    onToggleAutoReadNotif = vm::toggleAutoReadNotif,
                     onInterruptSpeaking = vm::interruptSpeaking,
                     onClearError = vm::clearVoiceError,
                     onAppBackgrounded = vm::onAppBackgrounded,
@@ -155,6 +159,10 @@ fun RajiyaNavGraph(
                     onAddRoutine = vm::addRoutine,
                     onToggleRoutine = vm::toggleRoutine,
                     onDeleteRoutine = vm::deleteRoutine,
+                    onSaveOwnerGithubToken = vm::saveOwnerGithubToken,
+                    onLoadOwnerLicenses = vm::loadOwnerLicenses,
+                    onCreateOwnerLicense = vm::createOwnerLicense,
+                    onToggleOwnerLicense = vm::toggleOwnerLicense,
                     onBack = onBack
                 )
             }

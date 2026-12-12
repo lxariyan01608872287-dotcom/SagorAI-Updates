@@ -161,6 +161,15 @@ fun ChatScreen(
         }
     }
 
+    val docPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            selectedImageUri = uri
+            capturedBitmap = null
+        }
+    }
+
     LaunchedEffect(uiState.chatMessages.size, uiState.isChatLoading) {
         val total = uiState.chatMessages.size + if (uiState.isChatLoading) 1 else 0
         if (total > 0) {
@@ -179,6 +188,10 @@ fun ChatScreen(
 
     val isAttachedVideo = selectedImageUri?.let {
         context.contentResolver.getType(it)?.startsWith("video/") == true
+    } == true
+    val isAttachedDoc = selectedImageUri?.let {
+        val t = context.contentResolver.getType(it).orEmpty()
+        t == "application/pdf" || t.startsWith("text/")
     } == true
     val hasAttachedImage = selectedImageUri != null || capturedBitmap != null
     val canSend = (inputText.isNotBlank() || hasAttachedImage) && !uiState.isChatLoading
@@ -420,8 +433,8 @@ fun ChatScreen(
 
             // Attached Image Preview Strip
             if (hasAttachedImage) {
-                val previewBmp = remember(selectedImageUri, capturedBitmap, isAttachedVideo) {
-                    if (isAttachedVideo) null
+                val previewBmp = remember(selectedImageUri, capturedBitmap, isAttachedVideo, isAttachedDoc) {
+                    if (isAttachedVideo || isAttachedDoc) null
                     else capturedBitmap ?: selectedImageUri?.let { uri ->
                         runCatching {
                             context.contentResolver.openInputStream(uri)?.use {
@@ -564,6 +577,30 @@ fun ChatScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         GalleryCanvasIcon()
+                    }
+
+                    // PDF / Document Button
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(VoidBlack.copy(alpha = 0.7f))
+                            .border(1.dp, ArcCyan.copy(alpha = 0.45f), CircleShape)
+                            .clickable {
+                                runCatching {
+                                    docPickerLauncher.launch(
+                                        arrayOf("application/pdf", "text/plain", "text/csv", "text/markdown")
+                                    )
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "PDF",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ArcCyan
+                        )
                     }
 
                     // Mic-to-Text Button

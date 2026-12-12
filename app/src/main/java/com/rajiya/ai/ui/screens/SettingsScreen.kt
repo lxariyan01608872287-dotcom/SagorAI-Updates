@@ -1,5 +1,8 @@
 package com.rajiya.ai.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -67,7 +70,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.rajiya.ai.data.SecureSettingsRepository
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.rajiya.ai.accessibility.RajiyaAccessibilityService
+import com.rajiya.ai.data.ContactsHelper
+import com.rajiya.ai.notifications.RajiyaNotificationListenerService
 import com.rajiya.ai.overlay.FloatingOrbService
 import com.rajiya.ai.state.AiConnectionStatus
 import com.rajiya.ai.state.RajiyaUiState
@@ -95,6 +103,10 @@ fun SettingsScreen(
     onSelectLanguage: (String) -> Unit,
     onClearChatHistory: () -> Unit,
     onOpenAbout: () -> Unit,
+    onSaveOwnerGithubToken: (String) -> Unit = {},
+    onLoadOwnerLicenses: () -> Unit = {},
+    onCreateOwnerLicense: (String) -> Unit = {},
+    onToggleOwnerLicense: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -105,6 +117,15 @@ fun SettingsScreen(
     var hasOverlayPermission by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var orbActive by remember { mutableStateOf(FloatingOrbService.isRunning) }
     var accessibilityEnabled by remember { mutableStateOf(RajiyaAccessibilityService.isEnabled()) }
+    var notifAccessEnabled by remember { mutableStateOf(RajiyaNotificationListenerService.isEnabled(context)) }
+    var contactsCallGranted by remember {
+        mutableStateOf(ContactsHelper.hasContactsPermission(context) && ContactsHelper.hasCallPermission(context))
+    }
+    val contactsCallLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        contactsCallGranted = ContactsHelper.hasContactsPermission(context) && ContactsHelper.hasCallPermission(context)
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -112,6 +133,8 @@ fun SettingsScreen(
                 hasOverlayPermission = Settings.canDrawOverlays(context)
                 orbActive = FloatingOrbService.isRunning
                 accessibilityEnabled = RajiyaAccessibilityService.isEnabled()
+                notifAccessEnabled = RajiyaNotificationListenerService.isEnabled(context)
+                contactsCallGranted = ContactsHelper.hasContactsPermission(context) && ContactsHelper.hasCallPermission(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -246,7 +269,7 @@ fun SettingsScreen(
                             color = HudBorder
                         )
                         Text(
-                            text = "VER: 2.0.1",
+                            text = "VER: 2.2.0",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = InkSecondary
@@ -262,6 +285,272 @@ fun SettingsScreen(
                     .padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                // License & Plan Status Card (Owner Only)
+                val lic = uiState.licenseStatus
+                if (lic.isMaster) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = HudSurface.copy(alpha = 0.90f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (lic.isLicensed) EmeraldReady.copy(alpha = 0.6f) else ArcCyan.copy(alpha = 0.5f)
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "LICENSE & PLAN STATUS",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.4.sp,
+                                color = ArcCyan
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (lic.isLicensed) EmeraldReady.copy(alpha = 0.18f) else AlertRed.copy(alpha = 0.15f),
+                                border = BorderStroke(1.dp, if (lic.isLicensed) EmeraldReady else AlertRed.copy(alpha = 0.7f))
+                            ) {
+                                Text(
+                                    text = lic.statusLabel,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (lic.isLicensed) EmeraldReady else AlertRed,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Key: ${lic.maskedKey}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = InkPrimary
+                        )
+                        Text(
+                            text = lic.detailText,
+                            fontSize = 12.sp,
+                            color = InkSecondary
+                        )
+                    }
+                }
+
+                // Owner License Manager Card (Owner Only)
+                var showTokenInput by remember { mutableStateOf(!uiState.ownerGithubTokenSaved) }
+                var ghTokenDraft by remember { mutableStateOf("") }
+                var newMemberNote by remember { mutableStateOf("") }
+
+                androidx.compose.runtime.LaunchedEffect(lic.isMaster) {
+                    if (lic.isMaster) onLoadOwnerLicenses()
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = HudSurface.copy(alpha = 0.90f),
+                    border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.5f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "OWNER LICENSE MANAGER",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.3.sp,
+                                color = ArcCyan
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (uiState.ownerGithubTokenSaved) EmeraldReady.copy(alpha = 0.16f) else AlertRed.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, if (uiState.ownerGithubTokenSaved) EmeraldReady else AlertRed.copy(alpha = 0.7f)),
+                                    modifier = Modifier.clickable { showTokenInput = !showTokenInput }
+                                ) {
+                                    Text(
+                                        text = if (uiState.ownerGithubTokenSaved) "Token ✓" else "Set Token",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (uiState.ownerGithubTokenSaved) EmeraldReady else AlertRed,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = VoidBlack.copy(alpha = 0.6f),
+                                    border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.6f)),
+                                    modifier = Modifier.clickable { onLoadOwnerLicenses() }
+                                ) {
+                                    Text(
+                                        text = "↻ Refresh",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ArcCyan,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (showTokenInput) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = ghTokenDraft,
+                                    onValueChange = { ghTokenDraft = it },
+                                    placeholder = { Text("Paste github_pat_... token", fontSize = 12.sp, color = InkMuted) },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = ArcCyan,
+                                        unfocusedBorderColor = HudBorder,
+                                        focusedTextColor = InkPrimary,
+                                        unfocusedTextColor = InkPrimary
+                                    )
+                                )
+                                Button(
+                                    onClick = {
+                                        onSaveOwnerGithubToken(ghTokenDraft)
+                                        if (ghTokenDraft.isNotBlank()) {
+                                            ghTokenDraft = ""
+                                            showTokenInput = false
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = ArcCyan, contentColor = VoidBlack)
+                                ) {
+                                    Text("Save", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = newMemberNote,
+                                onValueChange = { newMemberNote = it },
+                                placeholder = { Text("Member name (e.g. Rahim)...", fontSize = 12.sp, color = InkMuted) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = ArcCyan,
+                                    unfocusedBorderColor = HudBorder,
+                                    focusedTextColor = InkPrimary,
+                                    unfocusedTextColor = InkPrimary
+                                )
+                            )
+                            Button(
+                                onClick = {
+                                    onCreateOwnerLicense(newMemberNote)
+                                    newMemberNote = ""
+                                },
+                                enabled = !uiState.isOwnerLicensesLoading,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = ArcCyan, contentColor = VoidBlack)
+                            ) {
+                                Text("+ Create", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        if (uiState.isOwnerLicensesLoading) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = ArcCyan)
+                                Text("Syncing with GitHub...", fontSize = 11.sp, color = InkSecondary)
+                            }
+                        }
+
+                        if (uiState.ownerLicenseMessage.isNotBlank()) {
+                            Text(
+                                text = uiState.ownerLicenseMessage,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = ArcCyan
+                            )
+                        }
+
+                        val activeCount = uiState.ownerLicenses.count { it.active }
+                        val lockedCount = uiState.ownerLicenses.size - activeCount
+                        Text(
+                            text = "MEMBERS (${activeCount} Active • ${lockedCount} Locked)",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp,
+                            color = InkSecondary
+                        )
+
+                        uiState.ownerLicenses.forEach { entry ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = VoidBlack.copy(alpha = 0.45f),
+                                border = BorderStroke(1.dp, HudBorder)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = entry.note.ifBlank { "Member" },
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = InkPrimary
+                                        )
+                                        Text(
+                                            text = entry.key,
+                                            fontSize = 11.sp,
+                                            color = ArcCyan,
+                                            modifier = Modifier.clickable {
+                                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                                cm?.setPrimaryClip(ClipData.newPlainText("sagor_key", entry.key))
+                                                Toast.makeText(context, "Copied ${entry.key}", Toast.LENGTH_SHORT).show()
+                                            }
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (entry.active) EmeraldReady.copy(alpha = 0.16f) else AlertRed.copy(alpha = 0.16f),
+                                        border = BorderStroke(1.dp, if (entry.active) EmeraldReady else AlertRed.copy(alpha = 0.75f)),
+                                        modifier = Modifier.clickable(enabled = !uiState.isOwnerLicensesLoading) {
+                                            onToggleOwnerLicense(entry.key)
+                                        }
+                                    ) {
+                                        Text(
+                                            text = if (entry.active) "ACTIVE • Lock" else "LOCKED • Unlock",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (entry.active) EmeraldReady else AlertRed,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                }
+
                 // Gemini API Configuration Card
                 Surface(
                     shape = RoundedCornerShape(18.dp),
@@ -601,6 +890,47 @@ fun SettingsScreen(
                             Text(
                                 text = if (accessibilityEnabled) "Accessibility Active (Manage)" else "Enable Accessibility Navigation",
                                 fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        Spacer(Modifier.height(6.dp))
+
+                        OutlinedButton(
+                            onClick = {
+                                val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                runCatching { context.startActivity(intent) }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, if (notifAccessEnabled) EmeraldReady else ArcCyan)
+                        ) {
+                            Text(
+                                text = if (notifAccessEnabled) "Notification Reader Active (Manage)" else "Enable Notification Reader & Reply",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (notifAccessEnabled) EmeraldReady else ArcCyan
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                contactsCallLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.READ_CONTACTS,
+                                        Manifest.permission.CALL_PHONE
+                                    )
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, if (contactsCallGranted) EmeraldReady else ArcCyan)
+                        ) {
+                            Text(
+                                text = if (contactsCallGranted) "Contacts & Direct Call Active" else "Grant Contacts & Call Permission",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (contactsCallGranted) EmeraldReady else ArcCyan
                             )
                         }
                     }
