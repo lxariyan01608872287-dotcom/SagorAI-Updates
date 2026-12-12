@@ -1,0 +1,93 @@
+package com.rajiya.ai.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+
+class SecureSettingsRepository(context: Context) {
+
+    private val securePrefs: SharedPreferences = createSecurePrefs(context)
+    private val appPrefs: SharedPreferences =
+        context.getSharedPreferences("rajiya_app_settings", Context.MODE_PRIVATE)
+
+    private fun createSecurePrefs(context: Context): SharedPreferences {
+        return try {
+            val masterKey = MasterKey.Builder(context)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            EncryptedSharedPreferences.create(
+                context,
+                "rajiya_secure_keys",
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        } catch (_: Exception) {
+            context.getSharedPreferences("rajiya_fallback_keys", Context.MODE_PRIVATE)
+        }
+    }
+
+    fun getApiKey(): String = securePrefs.getString(KEY_GEMINI_API, "") ?: ""
+
+    fun saveApiKey(key: String) {
+        securePrefs.edit().putString(KEY_GEMINI_API, key.trim()).apply()
+    }
+
+    fun clearApiKey() {
+        securePrefs.edit().remove(KEY_GEMINI_API).apply()
+    }
+
+    fun getSelectedModel(): String =
+        appPrefs.getString(KEY_TEXT_MODEL, DEFAULT_MODEL) ?: DEFAULT_MODEL
+
+    fun saveSelectedModel(model: String) {
+        appPrefs.edit().putString(KEY_TEXT_MODEL, model).apply()
+    }
+
+    fun getSelectedLiveModel(): String =
+        appPrefs.getString(KEY_LIVE_MODEL, DEFAULT_LIVE_MODEL) ?: DEFAULT_LIVE_MODEL
+
+    fun saveSelectedLiveModel(model: String) {
+        appPrefs.edit().putString(KEY_LIVE_MODEL, model).apply()
+    }
+
+    fun getSelectedVoiceName(): String =
+        appPrefs.getString(KEY_VOICE_NAME, DEFAULT_VOICE_NAME) ?: DEFAULT_VOICE_NAME
+
+    fun saveSelectedVoiceName(voiceName: String) {
+        appPrefs.edit().putString(KEY_VOICE_NAME, voiceName).apply()
+    }
+
+    fun getLanguagePreference(): String =
+        appPrefs.getString(KEY_LANGUAGE, "Auto (Bangla / English / Banglish)")
+            ?: "Auto (Bangla / English / Banglish)"
+
+    fun saveLanguagePreference(language: String) {
+        appPrefs.edit().putString(KEY_LANGUAGE, language).apply()
+    }
+
+    companion object {
+        private const val KEY_GEMINI_API = "gemini_api_key"
+        private const val KEY_TEXT_MODEL = "gemini_text_model"
+        private const val KEY_LIVE_MODEL = "gemini_live_model"
+        private const val KEY_VOICE_NAME = "rajiya_voice_name"
+        private const val KEY_LANGUAGE = "preferred_language"
+        const val DEFAULT_MODEL = "gemini-flash-lite-latest"
+        const val DEFAULT_LIVE_MODEL = "gemini-2.5-flash-native-audio-preview-12-2025"
+        const val DEFAULT_VOICE_NAME = "Aoede"
+
+        val LIVE_MODEL_OPTIONS = listOf(
+            "gemini-2.5-flash-native-audio-preview-12-2025",
+            "gemini-4-live",
+            "gemini-3.8-live"
+        )
+
+        val VOICE_CHARACTER_OPTIONS = listOf(
+            "Aoede" to "Aoede (Female • Warm & Natural)",
+            "Kore" to "Kore (Female • Clear & Crisp)",
+            "Leda" to "Leda (Female • Soft & Calm)",
+            "Charon" to "Charon (Male • Deep & Steady)"
+        )
+    }
+}

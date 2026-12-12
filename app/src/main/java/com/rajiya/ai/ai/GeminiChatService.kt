@@ -1,0 +1,753 @@
+package com.rajiya.ai.ai
+
+import com.rajiya.ai.actions.ActionOutcome
+import com.rajiya.ai.actions.DeviceActionExecutor
+import com.rajiya.ai.data.ChatMessage
+import com.rajiya.ai.data.ImageUtils
+import com.rajiya.ai.data.WebSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.SocketTimeoutException
+import java.net.URL
+import java.net.UnknownHostException
+import javax.net.ssl.HttpsURLConnection
+
+sealed class ChatApiResult {
+    data class Success(
+        val reply: String,
+        val actionSummary: String = "",
+        val sources: List<WebSource> = emptyList(),
+        val generatedImageBase64: String? = null,
+        val generatedImageMimeType: String = "image/png",
+        val generatedVideoBase64: String? = null,
+        val generatedVideoMimeType: String = "video/mp4"
+    ) : ChatApiResult()
+    data class Failure(val errorMessage: String) : ChatApiResult()
+}
+
+object GeminiChatService {
+
+    private const val BASE_PERSONALITY =
+        "You are SAGOR, an intelligent personal Jarvis-style AI assistant. You communicate naturally, " +
+        "understand Bangla, English, and Banglish, and respond in the user's preferred language. " +
+        "You HAVE full Android device-control tools provided in your function declarations (lock_phone, open_lock_settings, " +
+        "go_home, go_back, open_recent_apps, next_video, previous_video, pause_or_play_video, scroll_screen, open_app, run_termux_command, " +
+        "send_app_message, play_youtube_song, toggle_flashlight, set_alarm, set_timer, dial_phone, open_sms, open_whatsapp). " +
+        "Whenever the user asks to perform any phone action, ALWAYS call the matching tool immediately and NEVER say you lack permission. " +
+        "When an image is provided, analyze it carefully (translate text, solve math/code, or explain objects clearly). " +
+        "When web search is available for current news, weather, scores, or prices, provide accurate up-to-date answers."
+
+    private val IMAGE_EDIT_MODELS = listOf(
+        "gemini-2.5-flash-image",
+        "gemini-nano-banana-2.1",
+        "gemini-3.1-flash-lite-image"
+    )
+
+    suspend fun sendChat(
+        apiKey: String,
+        model: String,
+        preferredLanguage: String,
+        history: List<ChatMessage>,
+        userMessage: String,
+        imageBase64: String? = null,
+        inputVideoBase64: String? = null,
+        inputVideoMimeType: String = "video/mp4",
+        useWebSearch: Boolean = true,
+        memoryContext: String = "",
+        onExecuteAction: suspend (name: String, args: JSONObject) -> ActionOutcome
+    ): ChatApiResult = withContext(Dispatchers.IO) {
+        val trimmedKey = apiKey.trim()
+        if (trimmedKey.isEmpty()) {
+            return@withContext ChatApiResult.Failure("No Gemini API key configured. Please add your API key in Settings.")
+        }
+
+        try {
+            val recentHistoryImageB64 = if (imageBase64.isNullOrBlank()) {
+                history.lastOrNull { !it.isError && !it.imagePath.isNullOrBlank() }
+                    ?.imagePath
+                    ?.let { ImageUtils.fileToBase64(it) }
+            } else {
+                null
+            }
+
+            val directOutcome = tryDirectLocalCommand(userMessage, onExecuteAction)
+            if (directOutcome != null) {
+                return@withContext if (directOutcome.success) {
+                    ChatApiResult.Success(
+                        reply = directOutcome.summary,
+                        actionSummary = directOutcome.summary
+                    )
+                } else {
+                    ChatApiResult.Failure(
+                        directOutcome.payload.optString("error", directOutcome.summary)
+                    )
+                }
+            }
+
+            val hasCurrentOrRecentImage = !imageBase64.isNullOrBlank() || !recentHistoryImageB64.isNullOrBlank()
+            if (!inputVideoBase64.isNullOrBlank() || looksLikeVideoGenRequest(userMessage)) {
+                val targetImageB64 = imageBase64 ?: recentHistoryImageB64
+                return@withContext generateVideo(
+                    apiKey = trimmedKey,
+                    userPrompt = userMessage,
+                    imageBase64 = if (inputVideoBase64.isNullOrBlank()) targetImageB64 else null,
+                    inputVideoBase64 = inputVideoBase64,
+                    inputVideoMimeType = inputVideoMimeType
+                )
+            }
+            if (looksLikeImageEditOrGenRequest(userMessage, hasCurrentOrRecentImage)) {
+                val targetImageB64 = imageBase64 ?: recentHistoryImageB64
+                return@withContext editOrGenerateImage(
+                    apiKey = trimmedKey,
+                    userPrompt = userMessage,
+                    imageBase64 = targetImageB64
+                )
+            }
+
+            val languageHint = when {
+                preferredLanguage.contains("Bangla", ignoreCase = true) &&
+                    !preferredLanguage.contains("Auto", ignoreCase = true) ->
+                    "Prefer replying in natural Bangla unless the user writes in another language."
+                preferredLanguage.equals("English", ignoreCase = true) ->
+                    "Prefer replying in clear English unless the user writes in another language."
+                else ->
+                    "Match the user's language naturally (Bangla, English, or Banglish)."
+            }
+
+            val contentsArray = JSONArray()
+            history.filter { !it.isError }.takeLast(14).forEach { msg ->
+                contentsArray.put(
+                    JSONObject().apply {
+                        put("role", if (msg.isUser) "user" else "model")
+                        put("parts", JSONArray().apply {
+                            put(JSONObject().apply { put("text", msg.text) })
+                        })
+                    }
+                )
+            }
+
+            val userParts = JSONArray().apply {
+                put(JSONObject().apply { put("text", userMessage) })
+                if (!imageBase64.isNullOrBlank()) {
+                    put(
+                        JSONObject().put(
+                            "inlineData",
+                            JSONObject()
+                                .put("mimeType", "image/jpeg")
+                                .put("data", imageBase64)
+                        )
+                    )
+                }
+            }
+
+            contentsArray.put(
+                JSONObject().apply {
+                    put("role", "user")
+                    put("parts", userParts)
+                }
+            )
+
+            val useSearchTool = useWebSearch && imageBase64.isNullOrBlank() && !looksLikeDeviceCommand(userMessage)
+            val searchTools = JSONArray().put(JSONObject().put("googleSearch", JSONObject()))
+            val actionTools = DeviceActionExecutor.buildToolsJsonArray()
+
+            val systemText = "$BASE_PERSONALITY $languageHint $memoryContext".trim()
+
+            var activeModel = model
+            var fastGenConfig: JSONObject? = if (activeModel.contains("2.5-flash", ignoreCase = true) && !activeModel.contains("tts", ignoreCase = true)) {
+                JSONObject().put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+            } else {
+                null
+            }
+
+            val isDeviceCmd = looksLikeDeviceCommand(userMessage)
+            var selectedTools: JSONArray? = when {
+                isDeviceCmd -> actionTools
+                useSearchTool -> searchTools
+                else -> null
+            }
+            var firstResponse = postGenerateContent(trimmedKey, activeModel, systemText, contentsArray, selectedTools, fastGenConfig)
+
+            // Retry without thinkingConfig if model rejects it (e.g., invalid argument / 400)
+            if (fastGenConfig != null && firstResponse is ChatApiResult.Failure && (
+                firstResponse.errorMessage.contains("invalid argument", ignoreCase = true) ||
+                firstResponse.errorMessage.contains("thinking", ignoreCase = true) ||
+                firstResponse.errorMessage.contains("400", ignoreCase = true)
+            )) {
+                fastGenConfig = null
+                firstResponse = postGenerateContent(trimmedKey, activeModel, systemText, contentsArray, selectedTools, null)
+            }
+
+            // Auto-fallback if selected model is unavailable (404)
+            if (firstResponse is ChatApiResult.Failure &&
+                firstResponse.errorMessage.contains("unavailable", ignoreCase = true)
+            ) {
+                val fallbacks = listOf("gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest")
+                    .filterNot { it.equals(activeModel, ignoreCase = true) }
+                for (fb in fallbacks) {
+                    activeModel = fb
+                    val fbConfig = if (activeModel.contains("2.5-flash", ignoreCase = true)) {
+                        JSONObject().put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+                    } else null
+                    firstResponse = postGenerateContent(trimmedKey, activeModel, systemText, contentsArray, selectedTools, fbConfig)
+                    if (fbConfig != null && firstResponse is ChatApiResult.Failure &&
+                        firstResponse.errorMessage.contains("invalid argument", ignoreCase = true)
+                    ) {
+                        firstResponse = postGenerateContent(trimmedKey, activeModel, systemText, contentsArray, selectedTools, null)
+                    }
+                    if (firstResponse is ChatApiResult.Success ||
+                        (firstResponse is ChatApiResult.Failure && !firstResponse.errorMessage.contains("unavailable", ignoreCase = true))
+                    ) {
+                        break
+                    }
+                }
+            }
+
+            // Fallback if model doesn't support googleSearch tool
+            if (useSearchTool && firstResponse is ChatApiResult.Failure &&
+                firstResponse.errorMessage.contains("400", ignoreCase = true)
+            ) {
+                selectedTools = actionTools
+                firstResponse = postGenerateContent(trimmedKey, activeModel, systemText, contentsArray, selectedTools, fastGenConfig)
+            }
+
+            if (firstResponse is ChatApiResult.Failure) return@withContext firstResponse
+
+            val root = JSONObject((firstResponse as ChatApiResult.Success).reply)
+            val candidate0 = root.optJSONArray("candidates")?.optJSONObject(0)
+            val candidateContent = candidate0?.optJSONObject("content")
+            val sources = extractWebSources(candidate0)
+
+            val parts = candidateContent?.optJSONArray("parts")
+            if (parts == null || parts.length() == 0) {
+                return@withContext ChatApiResult.Failure("Gemini returned an empty response. Please try again.")
+            }
+
+            val functionCalls = mutableListOf<JSONObject>()
+            val textParts = mutableListOf<String>()
+            for (i in 0 until parts.length()) {
+                val p = parts.optJSONObject(i) ?: continue
+                p.optJSONObject("functionCall")?.let { functionCalls.add(it) }
+                p.optString("text", "").takeIf { it.isNotBlank() }?.let { textParts.add(it) }
+            }
+
+            if (functionCalls.isEmpty()) {
+                val combined = textParts.joinToString("\n").trim()
+                return@withContext if (combined.isNotEmpty()) {
+                    ChatApiResult.Success(reply = combined, sources = sources)
+                } else {
+                    ChatApiResult.Failure("Gemini returned an empty response. Please try again.")
+                }
+            }
+
+            // Execute requested device actions
+            contentsArray.put(candidateContent)
+            val responseParts = JSONArray()
+            val summaries = mutableListOf<String>()
+
+            for (fc in functionCalls) {
+                val fnName = fc.optString("name", "")
+                val fnArgs = fc.optJSONObject("args") ?: JSONObject()
+                val outcome = onExecuteAction(fnName, fnArgs)
+                summaries.add(outcome.summary)
+
+                responseParts.put(
+                    JSONObject().put(
+                        "functionResponse",
+                        JSONObject()
+                            .put("name", fnName)
+                            .put("response", outcome.payload)
+                    )
+                )
+            }
+
+            contentsArray.put(
+                JSONObject()
+                    .put("role", "user")
+                    .put("parts", responseParts)
+            )
+
+            val secondResponse = postGenerateContent(trimmedKey, model, systemText, contentsArray, actionTools)
+            val actionBanner = summaries.joinToString(" • ")
+
+            if (secondResponse is ChatApiResult.Success) {
+                val root2 = JSONObject(secondResponse.reply)
+                val parts2 = root2.optJSONArray("candidates")
+                    ?.optJSONObject(0)
+                    ?.optJSONObject("content")
+                    ?.optJSONArray("parts")
+                val reply2 = buildString {
+                    if (parts2 != null) {
+                        for (i in 0 until parts2.length()) {
+                            val t = parts2.optJSONObject(i)?.optString("text", "").orEmpty()
+                            if (t.isNotBlank()) append(t)
+                        }
+                    }
+                }.trim()
+                return@withContext ChatApiResult.Success(
+                    reply = reply2.ifBlank { actionBanner },
+                    actionSummary = actionBanner
+                )
+            }
+
+            ChatApiResult.Success(reply = actionBanner, actionSummary = actionBanner)
+        } catch (_: UnknownHostException) {
+            ChatApiResult.Failure("No internet connection. Check your network and retry.")
+        } catch (_: SocketTimeoutException) {
+            ChatApiResult.Failure("Request timed out. Please tap Retry.")
+        } catch (e: Exception) {
+            ChatApiResult.Failure(e.localizedMessage ?: "Unexpected network error.")
+        }
+    }
+
+
+    private fun generateVideo(
+        apiKey: String,
+        userPrompt: String,
+        imageBase64: String?,
+        inputVideoBase64: String? = null,
+        inputVideoMimeType: String = "video/mp4"
+    ): ChatApiResult {
+        var conn: HttpsURLConnection? = null
+        return try {
+            val cleanPrompt = userPrompt.trim()
+            val lower = cleanPrompt.lowercase()
+            val aspectRatio = if (listOf("16:9", "landscape", "horizontal", "ইউটিউব", "youtube").any { lower.contains(it) }) {
+                "16:9"
+            } else {
+                "9:16"
+            }
+
+            val inputArray = JSONArray().apply {
+                if (!inputVideoBase64.isNullOrBlank()) {
+                    put(
+                        JSONObject()
+                            .put("type", "video")
+                            .put("data", inputVideoBase64)
+                            .put("mime_type", inputVideoMimeType)
+                    )
+                } else if (!imageBase64.isNullOrBlank()) {
+                    put(
+                        JSONObject()
+                            .put("type", "image")
+                            .put("data", imageBase64)
+                            .put("mime_type", "image/jpeg")
+                    )
+                }
+                put(
+                    JSONObject()
+                        .put("type", "text")
+                        .put("text", cleanPrompt)
+                )
+            }
+
+            val payload = JSONObject().apply {
+                put("model", "gemini-omni-1.2-flash")
+                put("input", inputArray)
+                put(
+                    "response_format",
+                    JSONObject()
+                        .put("type", "video")
+                        .put("duration", "6s")
+                        .put("resolution", "720p")
+                        .put("aspect_ratio", aspectRatio)
+                )
+            }
+
+            val endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions"
+            conn = (URL(endpoint).openConnection() as HttpsURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("x-goog-api-key", apiKey)
+                doOutput = true
+                connectTimeout = 12_000
+                readTimeout = 180_000
+            }
+
+            conn.outputStream.bufferedWriter().use { it.write(payload.toString()) }
+
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+
+            if (code !in 200..299) {
+                val apiMsg = runCatching {
+                    JSONObject(body).optJSONObject("error")?.optString("message").orEmpty()
+                }.getOrDefault("")
+                val friendly = when (code) {
+                    402, 429 -> "ভিডিও তৈরি করতে Google AI Studio-তে পেইড বিলিং/ক্রেডিট চালু থাকতে হবে (HTTP $code)। ${apiMsg}".trim()
+                    401, 403 -> apiMsg.ifBlank { "Invalid API key or unauthorized for video generation (HTTP $code)." }
+                    else -> apiMsg.ifBlank { "Video generation failed (HTTP $code)." }
+                }
+                return ChatApiResult.Failure(friendly)
+            }
+
+            val root = JSONObject(body)
+            val steps = root.optJSONArray("steps")
+            var videoB64: String? = null
+            var videoMime = "video/mp4"
+            val textOut = StringBuilder()
+
+            if (steps != null) {
+                for (i in 0 until steps.length()) {
+                    val step = steps.optJSONObject(i) ?: continue
+                    if (step.optString("type") == "model_output") {
+                        val content = step.optJSONArray("content") ?: continue
+                        for (j in 0 until content.length()) {
+                            val item = content.optJSONObject(j) ?: continue
+                            val itemType = item.optString("type")
+                            if (itemType == "video") {
+                                val data = item.optString("data", "")
+                                if (data.isNotBlank()) {
+                                    videoB64 = data
+                                    videoMime = item.optString("mime_type", "video/mp4")
+                                }
+                            } else if (itemType == "text") {
+                                val t = item.optString("text", "")
+                                if (t.isNotBlank()) textOut.append(t)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!videoB64.isNullOrBlank()) {
+                ChatApiResult.Success(
+                    reply = textOut.toString().trim().ifBlank { "আপনার ভিডিওটি তৈরি করে দেওয়া হয়েছে 🎬" },
+                    generatedVideoBase64 = videoB64,
+                    generatedVideoMimeType = videoMime
+                )
+            } else {
+                ChatApiResult.Failure("ভিডিও পাওয়া যায়নি। অন্যভাবে লিখে আবার চেষ্টা করুন।")
+            }
+        } catch (_: SocketTimeoutException) {
+            ChatApiResult.Failure("ভিডিও তৈরি করতে সময় বেশি লেগেছে (Timeout)। আবার চেষ্টা করুন।")
+        } catch (e: Exception) {
+            ChatApiResult.Failure(e.localizedMessage ?: "Video generation error.")
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun looksLikeVideoGenRequest(text: String): Boolean {
+        val q = text.lowercase()
+        val videoWords = listOf(
+            "ভিডিও বানা", "ভিডিও তৈরি", "ভিডিও করে দাও", "ভিডিও দাও", "ভিডিও জেনারেট",
+            "শর্ট ভিডিও", "এনিমেশন ভিডিও", "অ্যানিমেশন ভিডিও", "রিল বানা",
+            "video bana", "video toiri", "make a video", "make video",
+            "create a video", "create video", "generate a video", "generate video",
+            "animate this", "turn into video"
+        )
+        return videoWords.any { q.contains(it) }
+    }
+
+    private fun editOrGenerateImage(
+        apiKey: String,
+        userPrompt: String,
+        imageBase64: String?
+    ): ChatApiResult {
+        val cleanPrompt = userPrompt.trim()
+        val lower = cleanPrompt.lowercase()
+        val isLogoRequest = imageBase64.isNullOrBlank() &&
+            listOf("লোগো", "লগু", "logo").any { lower.contains(it) }
+        val wantsFreshVariation = listOf("অন্য", "আরেক", "ভিন্ন", "নতুন", "another", "different", "new design", "ডিজাইন").any { lower.contains(it) }
+        val finalPrompt = when {
+            isLogoRequest ->
+                "Design a crisp, professional, centered brand logo matching the requested style (minimalist, 3D, gaming, luxury, " +
+                    "mascot, corporate, Islamic, or modern vector as appropriate) with clean balanced typography and icon. " +
+                    "User request: $cleanPrompt"
+            !imageBase64.isNullOrBlank() && wantsFreshVariation && cleanPrompt.length < 40 ->
+                "Create a fresh, creative new photo edit and design variation for this image: place the person in a vibrant, " +
+                    "stylish new cinematic setting with rich lighting, clean composition, and modern aesthetic, removing any corner logos " +
+                    "while keeping the person's exact face, hair, and expression recognizable. User request: $cleanPrompt"
+            !imageBase64.isNullOrBlank() && isGenericEditPrompt(cleanPrompt) ->
+                "Professionally edit and enhance this photo automatically: improve lighting, colors, skin tones, and sharpness, " +
+                    "remove any corner watermarks or logos, and apply a clean natural studio portrait background with soft bokeh " +
+                    "while keeping the person's exact face, expression, hair, and outfit identical. User request: $cleanPrompt"
+            !imageBase64.isNullOrBlank() ->
+                "Edit the provided photo accurately according to the user's request while keeping the subject's identity and natural quality intact. " +
+                    "User request: $cleanPrompt"
+            else -> cleanPrompt
+        }
+
+        val partsArray = JSONArray().apply {
+            put(JSONObject().put("text", finalPrompt))
+            if (!imageBase64.isNullOrBlank()) {
+                put(
+                    JSONObject().put(
+                        "inlineData",
+                        JSONObject()
+                            .put("mimeType", "image/jpeg")
+                            .put("data", imageBase64)
+                    )
+                )
+            }
+        }
+
+        val contentsArray = JSONArray().put(
+            JSONObject().apply {
+                put("role", "user")
+                put("parts", partsArray)
+            }
+        )
+
+        val generationConfig = JSONObject().put(
+            "responseModalities",
+            JSONArray().put("TEXT").put("IMAGE")
+        )
+
+        var lastFailure: ChatApiResult.Failure? = null
+        for (imgModel in IMAGE_EDIT_MODELS) {
+            val res = postGenerateContent(
+                apiKey = apiKey,
+                model = imgModel,
+                systemText = "",
+                contentsArray = contentsArray,
+                toolsArray = null,
+                generationConfig = generationConfig
+            )
+            if (res is ChatApiResult.Failure) {
+                lastFailure = res
+                if (res.errorMessage.contains("unavailable", ignoreCase = true) ||
+                    res.errorMessage.contains("404", ignoreCase = true)
+                ) {
+                    continue
+                }
+                return res
+            }
+
+            val root = JSONObject((res as ChatApiResult.Success).reply)
+            val outParts = root.optJSONArray("candidates")
+                ?.optJSONObject(0)
+                ?.optJSONObject("content")
+                ?.optJSONArray("parts")
+                ?: return ChatApiResult.Failure("Image model returned an empty response. Please try again.")
+
+            val textOut = StringBuilder()
+            var outImageB64: String? = null
+            var outMime = "image/png"
+
+            for (i in 0 until outParts.length()) {
+                val p = outParts.optJSONObject(i) ?: continue
+                val t = p.optString("text", "")
+                if (t.isNotBlank()) {
+                    if (textOut.isNotEmpty()) textOut.append("\n")
+                    textOut.append(t)
+                }
+                val inlineData = p.optJSONObject("inlineData") ?: p.optJSONObject("inline_data")
+                if (inlineData != null) {
+                    val data = inlineData.optString("data", "")
+                    if (data.isNotBlank()) {
+                        outImageB64 = data
+                        outMime = inlineData.optString("mimeType", inlineData.optString("mime_type", "image/png"))
+                    }
+                }
+            }
+
+            if (!outImageB64.isNullOrBlank()) {
+                val defaultMsg = if (!imageBase64.isNullOrBlank()) {
+                    "ছবিটি এডিট করে দেওয়া হয়েছে ✨"
+                } else {
+                    "আপনার ছবিটি তৈরি করে দেওয়া হয়েছে ✨"
+                }
+                return ChatApiResult.Success(
+                    reply = textOut.toString().trim().ifBlank { defaultMsg },
+                    generatedImageBase64 = outImageB64,
+                    generatedImageMimeType = outMime
+                )
+            } else if (textOut.isNotEmpty()) {
+                return ChatApiResult.Success(reply = textOut.toString().trim())
+            }
+        }
+
+        return lastFailure ?: ChatApiResult.Failure("Could not edit or generate image. Please check your API billing/quota.")
+    }
+
+    private fun isGenericEditPrompt(text: String): Boolean {
+        val q = text.lowercase()
+        val specificHints = listOf(
+            "পোশাক", "পাঞ্জাবি", "শার্ট", "জ্যাকেট", "হুডি", "ড্রেস", "dress", "shirt",
+            "পার্ক", "park", "সমুদ্র", "beach", "পাহাড়", "সাদা", "লাল", "নীল", "সবুজ", "কালো",
+            "কার্টুন", "cartoon", "anime", "অ্যানিমে", "3d", "স্কেচ", "sketch", "sunset", "রাত"
+        )
+        return q.length < 32 && specificHints.none { q.contains(it) }
+    }
+
+    private fun looksLikeImageEditOrGenRequest(text: String, hasImage: Boolean): Boolean {
+        val q = text.lowercase()
+        val isAnalysisQuestion = listOf(
+            "বিশ্লেষণ", "কী লেখা", "কি লেখা", "সমাধান", "অনুবাদ", "পড়ে দাও", "ব্যাখ্যা",
+            "explain", "solve", "translate", "describe", "read text", "what is this", "who is"
+        ).any { q.contains(it) }
+        if (isAnalysisQuestion) return false
+
+        val createKeywords = listOf(
+            "লোগো", "লগু", "logo", "পোস্টার", "poster", "ব্যানার", "banner",
+            "থাম্বনেইল", "thumbnail", "ছবি বানা", "ছবি তৈরি", "পিক বানা", "পিকচার বানা",
+            "ইমেজ বানা", "পোস্ট তৈরি", "পোস্ট বানা", "পোস্ট ডিজাইন", "অন্য পোস্ট", "নতুন পোস্ট",
+            "ডিজাইন করে দাও", "ডিজাইন বানা", "create post", "make post", "design post",
+            "generate image", "create image", "make an image", "draw ", "এঁকে দাও", "আঁকো"
+        )
+        if (createKeywords.any { q.contains(it) }) return true
+
+        val editKeywords = listOf(
+            "এডিট", "ইডিট", "edit", "ডিজাইন", "design", "স্টাইল", "style", "লুক", "look",
+            "ব্যাকগ্রাউন্ড", "background", "সরাও", "মুছে", "remove", "যোগ করো", "বসাও", "পরাও",
+            "পোশাক", "ড্রেস", "পাঞ্জাবি", "জ্যাকেট", "শার্ট", "শাড়ি", "কোট", "স্যুট", "suit",
+            "চশমা", "টুপি", "দাড়ি", "হাসি", "চুল", "hair", "glasses", "beard", "smile",
+            "ফিল্টার", "ব্লার", "blur", "কার্টুন", "cartoon", "anime", "অ্যানিমে", "3d", "স্কেচ", "sketch",
+            "পাসপোর্ট", "passport", "সাদা কালো", "কালার", "রঙ", "আলো", "ক্লিয়ার", "hd", "4k", "enhance",
+            "সুন্দর", "চেঞ্জ", "বদলা", "বদলে", "পরিবর্তন", "অন্য", "আরেক", "ভিন্ন", "বানিয়ে দাও", "করে দাও"
+        )
+        return hasImage && editKeywords.any { q.contains(it) }
+    }
+
+    private suspend fun tryDirectLocalCommand(
+        text: String,
+        onExecuteAction: suspend (String, JSONObject) -> ActionOutcome
+    ): ActionOutcome? {
+        val q = text.trim().lowercase()
+        if (q.length > 60) return null
+        val wantsLockChange = listOf("লক চেঞ্জ", "পাসওয়ার্ড চেঞ্জ", "পাসওয়ার্ড চেঞ্জ", "লক বদলা", "change lock", "change password", "change pin").any { q.contains(it) }
+        if (wantsLockChange) {
+            return onExecuteAction("open_lock_settings", JSONObject())
+        }
+        val wantsLock = listOf("ফোন লক", "স্ক্রিন লক", "লক করো", "লক করে দাও", "lock phone", "lock screen").any { q.contains(it) }
+        if (wantsLock) {
+            return onExecuteAction("lock_phone", JSONObject())
+        }
+        val wantsHome = listOf("হোমে যাও", "হোম স্ক্রিনে যাও", "অ্যাপ থেকে বের হও", "বের হয়ে যাও", "go home", "exit app").any { q.contains(it) }
+        if (wantsHome) {
+            return onExecuteAction("go_home", JSONObject())
+        }
+        val wantsBack = listOf("ব্যাক করো", "পেছনে যাও", "go back").any { q.contains(it) }
+        if (wantsBack) {
+            return onExecuteAction("go_back", JSONObject())
+        }
+        val wantsRecents = listOf("রিসেন্ট অ্যাপ", "recent apps").any { q.contains(it) }
+        if (wantsRecents) {
+            return onExecuteAction("open_recent_apps", JSONObject())
+        }
+        val wantsNextVid = listOf("পরের ভিডিও", "নেক্সট ভিডিও", "ভিডিও চেঞ্জ", "ভিডিও পাল্টা", "next video", "change video").any { q.contains(it) }
+        if (wantsNextVid) {
+            return onExecuteAction("next_video", JSONObject())
+        }
+        val wantsPrevVid = listOf("আগের ভিডিও", "previous video").any { q.contains(it) }
+        if (wantsPrevVid) {
+            return onExecuteAction("previous_video", JSONObject())
+        }
+        val wantsPausePlay = listOf("ভিডিও পজ", "পজ করো", "প্লে করো", "pause video", "play video").any { q.contains(it) }
+        if (wantsPausePlay) {
+            return onExecuteAction("pause_or_play_video", JSONObject())
+        }
+        return null
+    }
+
+    private fun looksLikeDeviceCommand(text: String): Boolean {
+        val q = text.lowercase()
+        val keywords = listOf(
+            "flashlight", "torch", "ফ্ল্যাশ", "টর্চ", "লাইট অন", "লাইট অফ",
+            "wifi", "ওয়াইফাই", "ওয়াই-ফাই",
+            "alarm", "অ্যালার্ম", "timer", "টাইমার",
+            "dial", "call ", "কল দাও", "কল করো", "ফোন দাও",
+            "sms", "whatsapp", "হোয়াটসঅ্যাপ", "মেসেজ",
+            "open ", "launch ", "খোলো", "ওপেন করো", "ওপেন", "খোল", "চালু করো", "টিকটক", "ইউটিউব", "ফেসবুক", "ইনস্টাগ্রাম", "টেলিগ্রাম", "মেসেঞ্জার", "ইমু", "termux", "টার্মাক্স", "বিল্ড", "build", "apk", "অ্যাপ বানা",
+            "home screen", "go home", "exit app", "close app", "go back", "recent apps",
+            "হোম স্ক্রিন", "হোমস্ক্রিন", "হোমে যা", "বের হ", "বাহির হ", "বের হয়ে", "বাহির হয়ে", "ব্যাক", "পেছনে যা", "অ্যাপ বন্ধ",
+            "মনে রাখ", "মনে রেখো", "remember", "my name", "আমার নাম",
+            "রুটিন", "routine", "নোট", "পছন্দ", "কাজের তালিকা", "done", "সম্পন্ন"
+        )
+        return keywords.any { q.contains(it) }
+    }
+
+    private fun extractWebSources(candidate: JSONObject?): List<WebSource> {
+        val chunks = candidate
+            ?.optJSONObject("groundingMetadata")
+            ?.optJSONArray("groundingChunks") ?: return emptyList()
+        val list = mutableListOf<WebSource>()
+        val seenUrls = mutableSetOf<String>()
+        for (i in 0 until chunks.length()) {
+            val web = chunks.optJSONObject(i)?.optJSONObject("web") ?: continue
+            val url = web.optString("uri", "").trim()
+            val title = web.optString("title", "").trim().ifBlank { url }
+            if (url.isNotBlank() && seenUrls.add(url)) {
+                list.add(WebSource(title = title, url = url))
+            }
+        }
+        return list.take(5)
+    }
+
+    private fun postGenerateContent(
+        apiKey: String,
+        model: String,
+        systemText: String,
+        contentsArray: JSONArray,
+        toolsArray: JSONArray?,
+        generationConfig: JSONObject? = null
+    ): ChatApiResult {
+        val payload = JSONObject().apply {
+            if (systemText.isNotBlank()) {
+                put("systemInstruction", JSONObject().apply {
+                    put("parts", JSONArray().apply {
+                        put(JSONObject().apply { put("text", systemText) })
+                    })
+                })
+            }
+            put("contents", contentsArray)
+            if (toolsArray != null) {
+                put("tools", toolsArray)
+            }
+            if (generationConfig != null) {
+                put("generationConfig", generationConfig)
+            }
+        }
+        val payloadStr = payload.toString()
+        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
+
+        var lastException: Exception? = null
+        for (attempt in 0..1) {
+            var conn: HttpsURLConnection? = null
+            try {
+                conn = (URL(endpoint).openConnection() as HttpsURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Connection", "close")
+                    setRequestProperty("x-goog-api-key", apiKey)
+                    doOutput = true
+                    connectTimeout = 12_000
+                    readTimeout = 40_000
+                }
+
+                conn.outputStream.bufferedWriter().use { it.write(payloadStr) }
+
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+
+                return if (code in 200..299) {
+                    ChatApiResult.Success(body)
+                } else {
+                    val apiMsg = runCatching {
+                        JSONObject(body).optJSONObject("error")?.optString("message").orEmpty()
+                    }.getOrDefault("")
+
+                    val friendly = when (code) {
+                        400, 401, 403 -> apiMsg.ifBlank { "Invalid API key or request rejected (HTTP $code)." }
+                        404 -> "Model '$model' is unavailable for your key. Tap Test Connection in Settings to load supported models."
+                        429 -> "API quota limit reached (HTTP 429). Please wait a moment and retry."
+                        else -> apiMsg.ifBlank { "Request failed with HTTP $code." }
+                    }
+                    ChatApiResult.Failure(friendly)
+                }
+            } catch (e: Exception) {
+                lastException = e
+                if (attempt == 1) break
+            } finally {
+                conn?.disconnect()
+            }
+        }
+        return ChatApiResult.Failure(lastException?.localizedMessage ?: "Network connection interrupted. Please retry.")
+    }
+}
