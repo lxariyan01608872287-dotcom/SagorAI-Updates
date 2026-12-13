@@ -1148,6 +1148,17 @@ class DeviceActionExecutor(
                 )
                 put(
                     fn(
+                        name = "build_app_or_platform",
+                        description = "Build and save a complete, interactive self-contained HTML5/CSS/JS web app, website, dashboard, game, or digital platform so the user can launch and use it live inside SAGOR AI.",
+                        properties = JSONObject()
+                            .put("title", JSONObject().put("type", "STRING").put("description", "Short title of the app or platform"))
+                            .put("category", JSONObject().put("type", "STRING").put("description", "Category such as Web App, E-Commerce Platform, Dashboard, Portal, or Game"))
+                            .put("html_code", JSONObject().put("type", "STRING").put("description", "Complete self-contained HTML5 document including inline <style> and <script>.")),
+                        required = listOf("title", "html_code")
+                    )
+                )
+                put(
+                    fn(
                         name = "get_device_status",
                         description = "Get phone battery percentage, charging state, free RAM, and free internal storage.",
                         properties = JSONObject(),

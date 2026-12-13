@@ -270,9 +270,7 @@ fun AppBuilderScreen(
                     }
                 }
             }
-            return@JarvisBackdrop
-        }
-
+        } else {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -496,6 +494,7 @@ fun AppBuilderScreen(
                     }
                 }
             }
+        }
         }
     }
 }
