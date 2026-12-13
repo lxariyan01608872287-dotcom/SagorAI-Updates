@@ -40,6 +40,18 @@ object GeminiChatService {
         "When an image is provided, analyze it carefully (translate text, solve math/code, or explain objects clearly). " +
         "When web search is available for current news, weather, scores, or prices, provide accurate up-to-date answers."
 
+    private fun needsLiveWebSearch(text: String): Boolean {
+        val lower = text.lowercase()
+        val keywords = listOf(
+            "weather", "forecast", "temperature", "news", "headline", "score", "match",
+            "price", "rate", "dollar", "gold", "bitcoin", "stock", "today", "latest",
+            "current", "live", "search", "google", "who won", "when is", "schedule",
+            "আবহাওয়া", "আবহাওয়া", "খবর", "নিউজ", "দাম", "রেট", "ডলার", "স্বর্ণ",
+            "সোনা", "আজকের", "স্কোর", "খেলা", "কত টাকা", "লাইভ", "সার্চ", "গুগল", "আপডেট"
+        )
+        return keywords.any { lower.contains(it) }
+    }
+
     private fun isRetryableModelError(msg: String): Boolean {
         return msg.contains("unavailable", ignoreCase = true) ||
             msg.contains("429", ignoreCase = true) ||
@@ -80,7 +92,10 @@ object GeminiChatService {
         }
 
         try {
-            val recentHistoryImageB64 = if (imageBase64.isNullOrBlank()) {
+            val mightNeedPrevImage = imageBase64.isNullOrBlank() && (
+                looksLikeVideoGenRequest(userMessage) || looksLikeImageEditOrGenRequest(userMessage, true)
+            )
+            val recentHistoryImageB64 = if (mightNeedPrevImage) {
                 history.lastOrNull { !it.isError && !it.imagePath.isNullOrBlank() }
                     ?.imagePath
                     ?.let { ImageUtils.fileToBase64(it) }
@@ -133,7 +148,7 @@ object GeminiChatService {
             }
 
             val contentsArray = JSONArray()
-            history.filter { !it.isError }.takeLast(14).forEach { msg ->
+            history.filter { !it.isError }.takeLast(8).forEach { msg ->
                 contentsArray.put(
                     JSONObject().apply {
                         put("role", if (msg.isUser) "user" else "model")
@@ -188,14 +203,14 @@ object GeminiChatService {
                 }
             )
 
-            val useSearchTool = useWebSearch && imageBase64.isNullOrBlank() && documentBase64.isNullOrBlank() && !looksLikeDeviceCommand(userMessage)
+            val useSearchTool = useWebSearch && imageBase64.isNullOrBlank() && documentBase64.isNullOrBlank() && !looksLikeDeviceCommand(userMessage) && needsLiveWebSearch(userMessage)
             val searchTools = JSONArray().put(JSONObject().put("googleSearch", JSONObject()))
             val actionTools = DeviceActionExecutor.buildToolsJsonArray()
 
             val systemText = "$BASE_PERSONALITY $languageHint $memoryContext".trim()
 
             var activeModel = model
-            var fastGenConfig: JSONObject? = if (activeModel.contains("2.5-flash", ignoreCase = true) && !activeModel.contains("tts", ignoreCase = true)) {
+            var fastGenConfig: JSONObject? = if (activeModel.contains("flash", ignoreCase = true) && !activeModel.contains("tts", ignoreCase = true)) {
                 JSONObject().put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
             } else {
                 null
@@ -230,7 +245,7 @@ object GeminiChatService {
                 ).filterNot { it.equals(activeModel, ignoreCase = true) }
                 for (fb in fallbacks) {
                     activeModel = fb
-                    val fbConfig = if (activeModel.contains("2.5-flash", ignoreCase = true)) {
+                    val fbConfig = if (activeModel.contains("flash", ignoreCase = true)) {
                         JSONObject().put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
                     } else null
                     firstResponse = postGenerateContent(trimmedKey, activeModel, systemText, contentsArray, selectedTools, fbConfig)
