@@ -2,13 +2,15 @@
   "licenses": [
     {
       "key": "SAGOR-PRO-2026",
-      "active": true,
-      "note": "Demo VIP Key 1"
+      "active": false,
+      "note": "Demo VIP Key 1",
+      "expiresAt": 0
     },
     {
       "key": "SAGOR-VIP-1001",
       "active": true,
-      "note": "Demo VIP Key 2"
+      "note": "Demo VIP Key 2",
+      "expiresAt": 0
     }
   ]
 }
