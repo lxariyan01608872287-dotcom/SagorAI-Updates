@@ -1,6 +1,12 @@
 {
   "licenses": [
     {
+      "key": "SAGOR-CPF2-52TE",
+      "active": true,
+      "note": "সাদিন",
+      "expiresAt": 0
+    },
+    {
       "key": "SAGOR-PRO-2026",
       "active": false,
       "note": "Demo VIP Key 1",
