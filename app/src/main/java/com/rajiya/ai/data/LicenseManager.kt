@@ -22,7 +22,8 @@ sealed class LicenseCheckResult {
 data class LicenseEntry(
     val key: String,
     val active: Boolean,
-    val note: String
+    val note: String,
+    val expiresAt: Long = 0L
 )
 
 data class LicenseStatusInfo(
@@ -71,7 +72,7 @@ class LicenseManager(context: Context) {
         prefs.getString(KEY_SAVED_LICENSE, "")?.trim().orEmpty()
 
     fun clearSavedLicense() {
-        prefs.edit().remove(KEY_SAVED_LICENSE).apply()
+        prefs.edit().remove(KEY_SAVED_LICENSE).remove(KEY_SAVED_LICENSE_EXPIRES).apply()
     }
 
     fun getOwnerGithubToken(): String =
@@ -114,10 +115,11 @@ class LicenseManager(context: Context) {
         }
     }
 
-    suspend fun createNewLicense(note: String): Triple<LicenseEntry?, List<LicenseEntry>?, String?> = withContext(Dispatchers.IO) {
+    suspend fun createNewLicense(note: String, durationDays: Int = 0): Triple<LicenseEntry?, List<LicenseEntry>?, String?> = withContext(Dispatchers.IO) {
         val cleanNote = note.trim().ifBlank { "Member" }
         val generatedKey = generateUniqueKey()
-        val newEntry = LicenseEntry(key = generatedKey, active = true, note = cleanNote)
+        val expiresAt = if (durationDays > 0) System.currentTimeMillis() + durationDays * 86_400_000L else 0L
+        val newEntry = LicenseEntry(key = generatedKey, active = true, note = cleanNote, expiresAt = expiresAt)
         val (updatedList, err) = updateLicensesOnGitHub(commitMsg = "Add license $generatedKey ($cleanNote)") { list ->
             list.add(0, newEntry)
         }
@@ -158,7 +160,8 @@ class LicenseManager(context: Context) {
             if (k.isBlank()) continue
             val active = obj.optBoolean("active", true)
             val note = obj.optString("note", "").trim()
-            out.add(LicenseEntry(key = k, active = active, note = note))
+            val exp = obj.optLong("expiresAt", 0L)
+            out.add(LicenseEntry(key = k, active = active, note = note, expiresAt = exp))
         }
         return out
     }
@@ -214,6 +217,7 @@ class LicenseManager(context: Context) {
                     .put("key", e.key)
                     .put("active", e.active)
                     .put("note", e.note)
+                    .put("expiresAt", e.expiresAt)
             )
         }
         val newJson = JSONObject().put("licenses", arr).toString(2) + "\n"
@@ -307,6 +311,12 @@ class LicenseManager(context: Context) {
     fun getSnapshot(): LicenseSnapshot {
         val savedKey = getSavedLicenseKey()
         if (savedKey.isNotBlank()) {
+            val exp = prefs.getLong(KEY_SAVED_LICENSE_EXPIRES, 0L)
+            if (!savedKey.equals(MASTER_LICENSE_KEY, ignoreCase = true) && exp > 0L && System.currentTimeMillis() > exp) {
+                clearSavedLicense()
+                prefs.edit().putBoolean(KEY_TRIAL_EXPIRED, true).apply()
+                return LicenseSnapshot(isLocked = true, isLicensed = false, remainingTrialSeconds = 0L)
+            }
             return LicenseSnapshot(
                 isLocked = false,
                 isLicensed = true,
@@ -355,9 +365,17 @@ class LicenseManager(context: Context) {
 
         when (val fetch = fetchRemoteLicenseKeys()) {
             is RemoteFetch.Success -> {
-                if (candidate in fetch.activeKeys) {
-                    prefs.edit().putString(KEY_SAVED_LICENSE, candidate).apply()
-                    LicenseCheckResult.Valid(candidate, isMaster = false)
+                val exp = fetch.activeKeys[candidate]
+                if (exp != null) {
+                    if (exp > 0L && System.currentTimeMillis() > exp) {
+                        LicenseCheckResult.Invalid("This License Key has expired. Contact SK SAGOR to renew.")
+                    } else {
+                        prefs.edit()
+                            .putString(KEY_SAVED_LICENSE, candidate)
+                            .putLong(KEY_SAVED_LICENSE_EXPIRES, exp)
+                            .apply()
+                        LicenseCheckResult.Valid(candidate, isMaster = false)
+                    }
                 } else {
                     LicenseCheckResult.Invalid("Invalid or deactivated License Key. Contact SK SAGOR.")
                 }
@@ -378,7 +396,9 @@ class LicenseManager(context: Context) {
 
         when (val fetch = fetchRemoteLicenseKeys()) {
             is RemoteFetch.Success -> {
-                if (saved in fetch.activeKeys) {
+                val exp = fetch.activeKeys[saved]
+                if (exp != null && (exp <= 0L || System.currentTimeMillis() <= exp)) {
+                    prefs.edit().putLong(KEY_SAVED_LICENSE_EXPIRES, exp).apply()
                     true
                 } else {
                     clearSavedLicense()
@@ -394,7 +414,7 @@ class LicenseManager(context: Context) {
     }
 
     private sealed class RemoteFetch {
-        data class Success(val activeKeys: Set<String>) : RemoteFetch()
+        data class Success(val activeKeys: Map<String, Long>) : RemoteFetch()
         data class Failure(val message: String) : RemoteFetch()
     }
 
@@ -415,14 +435,15 @@ class LicenseManager(context: Context) {
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             val root = JSONObject(body)
             val arr = root.optJSONArray("licenses")
-            val active = mutableSetOf<String>()
+            val active = mutableMapOf<String, Long>()
             if (arr != null) {
                 for (i in 0 until arr.length()) {
                     val obj = arr.optJSONObject(i) ?: continue
                     val k = obj.optString("key", "").trim().uppercase()
                     val isActive = obj.optBoolean("active", true)
+                    val exp = obj.optLong("expiresAt", 0L)
                     if (k.isNotBlank() && isActive) {
-                        active.add(k)
+                        active[k] = exp
                     }
                 }
             }
@@ -439,6 +460,7 @@ class LicenseManager(context: Context) {
         private const val KEY_TRIAL_START_MS = "trial_start_ms"
         private const val KEY_TRIAL_EXPIRED = "trial_expired_forever"
         private const val KEY_SAVED_LICENSE = "saved_license_key"
+        private const val KEY_SAVED_LICENSE_EXPIRES = "saved_license_expires"
         private const val KEY_OWNER_GH_TOKEN = "owner_gh_token"
         private const val MASTER_LICENSE_KEY = "SAGOR-OWNER-2026"
         private const val GITHUB_CONTENTS_API_URL =

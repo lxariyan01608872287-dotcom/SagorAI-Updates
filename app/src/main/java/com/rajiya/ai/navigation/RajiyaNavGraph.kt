@@ -118,6 +118,7 @@ fun RajiyaNavGraph(
                     onCreateOwnerLicense = vm::createOwnerLicense,
                     onToggleOwnerLicense = vm::toggleOwnerLicense,
                     onActivateLicense = vm::activateLicense,
+                    onToggleWakeWord = vm::toggleWakeWord,
                     onBack = onBack
                 )
             }
@@ -145,6 +146,7 @@ fun RajiyaNavGraph(
                     onToggleTranslatorMode = vm::toggleTranslatorMode,
                     onSelectTranslatorLang = vm::setTranslatorTargetLang,
                     onToggleAutoReadNotif = vm::toggleAutoReadNotif,
+                    onToggleWakeWord = vm::toggleWakeWord,
                     onInterruptSpeaking = vm::interruptSpeaking,
                     onClearError = vm::clearVoiceError,
                     onAppBackgrounded = vm::onAppBackgrounded,

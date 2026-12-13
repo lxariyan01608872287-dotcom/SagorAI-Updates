@@ -386,7 +386,7 @@ class GeminiLiveService {
                 "Whenever someone speaks in $translatorTargetLang (or any non-Bangla language), immediately speak ONLY the natural Bangla translation. " +
                 "Do NOT add explanations or small talk unless asked."
         } else {
-            "You can also search phone contacts by name to call (dial_phone) or message on WhatsApp (open_whatsapp), read incoming notifications (read_notifications), reply to notifications directly (reply_notification), and set smart timed reminders (set_smart_reminder). " +
+            "You can also search phone contacts by name to call (dial_phone) or message on WhatsApp (open_whatsapp), read incoming notifications (read_notifications), reply to notifications directly (reply_notification), and set smart timed reminders (set_smart_reminder), check battery/RAM/storage (get_device_status), and adjust volume/Bluetooth/brightness (adjust_device_control). " +
                 "$langRule $memoryContext".trim()
         })
 

@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -80,6 +81,7 @@ import com.rajiya.ai.overlay.FloatingOrbService
 import com.rajiya.ai.state.AiConnectionStatus
 import com.rajiya.ai.state.RajiyaUiState
 import com.rajiya.ai.ui.components.JarvisBackdrop
+import com.rajiya.ai.ui.components.premierGlow
 import com.rajiya.ai.ui.theme.AmberAlert
 import com.rajiya.ai.ui.theme.ArcCyan
 import com.rajiya.ai.ui.theme.EmeraldReady
@@ -105,9 +107,10 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     onSaveOwnerGithubToken: (String) -> Unit = {},
     onLoadOwnerLicenses: () -> Unit = {},
-    onCreateOwnerLicense: (String) -> Unit = {},
+    onCreateOwnerLicense: (String, Int) -> Unit = { _, _ -> },
     onToggleOwnerLicense: (String) -> Unit = {},
     onActivateLicense: (String) -> Unit = {},
+    onToggleWakeWord: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -321,7 +324,7 @@ fun SettingsScreen(
                             color = HudBorder
                         )
                         Text(
-                            text = "VER: 2.2.5",
+                            text = "VER: 2.3.0",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = InkSecondary,
@@ -403,6 +406,7 @@ fun SettingsScreen(
                 var showTokenInput by remember { mutableStateOf(!uiState.ownerGithubTokenSaved) }
                 var ghTokenDraft by remember { mutableStateOf("") }
                 var newMemberNote by remember { mutableStateOf("") }
+                var selectedDurationDays by remember { mutableStateOf(0) }
 
                 androidx.compose.runtime.LaunchedEffect(lic.isMaster) {
                     if (lic.isMaster) onLoadOwnerLicenses()
@@ -498,6 +502,41 @@ fun SettingsScreen(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                7 to "7 Days",
+                                30 to "30 Days",
+                                365 to "1 Year",
+                                0 to "Lifetime"
+                            ).forEach { (days, label) ->
+                                val sel = selectedDurationDays == days
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (sel) ArcCyan.copy(alpha = 0.22f) else VoidBlack.copy(alpha = 0.55f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (sel) ArcCyan else HudBorder
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .premierGlow(ArcCyan, cornerRadius = 50.dp, enabled = sel)
+                                        .clickable { selectedDurationDays = days }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (sel) ArcCyan else InkSecondary,
+                                        modifier = Modifier.padding(vertical = 6.dp),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -516,7 +555,7 @@ fun SettingsScreen(
                             )
                             Button(
                                 onClick = {
-                                    onCreateOwnerLicense(newMemberNote)
+                                    onCreateOwnerLicense(newMemberNote, selectedDurationDays)
                                     newMemberNote = ""
                                 },
                                 enabled = !uiState.isOwnerLicensesLoading,
@@ -585,6 +624,23 @@ fun SettingsScreen(
                                                 cm?.setPrimaryClip(ClipData.newPlainText("sagor_key", entry.key))
                                                 Toast.makeText(context, "Copied ${entry.key}", Toast.LENGTH_SHORT).show()
                                             }
+                                        )
+                                        val nowMs = System.currentTimeMillis()
+                                        val expText = when {
+                                            entry.expiresAt <= 0L -> "Lifetime"
+                                            entry.expiresAt <= nowMs -> "Expired"
+                                            else -> "Exp: ${((entry.expiresAt - nowMs) / 86_400_000L) + 1}d"
+                                        }
+                                        val expColor = when {
+                                            entry.expiresAt <= 0L -> EmeraldReady
+                                            entry.expiresAt <= nowMs -> Color(0xFFFF5252)
+                                            else -> AmberAlert
+                                        }
+                                        Text(
+                                            text = expText,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = expColor
                                         )
                                     }
                                     Surface(
@@ -681,7 +737,8 @@ fun SettingsScreen(
                                 onClick = { onSaveApiKey(apiKeyInput) },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp),
+                                    .height(44.dp)
+                                    .premierGlow(ArcCyan, cornerRadius = 10.dp),
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = ArcCyan,
@@ -696,7 +753,8 @@ fun SettingsScreen(
                                 enabled = !uiState.isTestingConnection,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp),
+                                    .height(44.dp)
+                                    .premierGlow(ArcCyan, cornerRadius = 10.dp),
                                 shape = RoundedCornerShape(10.dp),
                                 border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.7f)),
                                 colors = ButtonDefaults.outlinedButtonColors(
@@ -740,7 +798,8 @@ fun SettingsScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp),
+                        .height(50.dp)
+                        .premierGlow(Color(0xFF60A5FA), cornerRadius = 12.dp),
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = 0.65f)),
                     colors = ButtonDefaults.buttonColors(
@@ -783,7 +842,8 @@ fun SettingsScreen(
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp),
+                            .height(48.dp)
+                            .premierGlow(Color(0xFF25D366), cornerRadius = 12.dp),
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.2.dp, Color(0xFF25D366)),
                         colors = ButtonDefaults.outlinedButtonColors(
@@ -803,7 +863,8 @@ fun SettingsScreen(
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp),
+                            .height(48.dp)
+                            .premierGlow(Color(0xFF229ED9), cornerRadius = 12.dp),
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.2.dp, Color(0xFF229ED9)),
                         colors = ButtonDefaults.outlinedButtonColors(
@@ -882,7 +943,9 @@ fun SettingsScreen(
                                     orbActive = true
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .premierGlow(if (orbActive) Color(0xFFFF6E6E) else ArcCyan, cornerRadius = 12.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (orbActive) Color(0xFFFF6E6E) else ArcCyan,
@@ -901,6 +964,62 @@ fun SettingsScreen(
                     }
                 }
 
+
+                // Hands-Free Wake Word Card
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = HudSurface.copy(alpha = 0.88f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (uiState.isWakeWordEnabled) EmeraldReady.copy(alpha = 0.75f) else ArcCyan.copy(alpha = 0.45f)
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("HANDS-FREE WAKE WORD", style = MaterialTheme.typography.labelSmall, color = ArcCyan)
+                            Text(
+                                text = if (uiState.isWakeWordEnabled) "LISTENING" else "OFF",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (uiState.isWakeWordEnabled) EmeraldReady else InkSecondary
+                            )
+                        }
+                        Text(
+                            text = "Say 'Hey Sagor' or 'হেই সাগর' anytime without touching your phone to launch Live Voice automatically.",
+                            fontSize = 12.sp,
+                            color = InkSecondary
+                        )
+                        Button(
+                            onClick = onToggleWakeWord,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .premierGlow(if (uiState.isWakeWordEnabled) EmeraldReady else ArcCyan, cornerRadius = 12.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                Brush.horizontalGradient(
+                                    if (uiState.isWakeWordEnabled) listOf(EmeraldReady, ArcCyan) else listOf(ArcCyan, ReactorBlue)
+                                )
+                            ),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (uiState.isWakeWordEnabled) EmeraldReady else ArcCyan,
+                                contentColor = VoidBlack
+                            )
+                        ) {
+                            Text(
+                                text = if (uiState.isWakeWordEnabled) "🎙 Hey Sagor Active (Tap to Turn Off)" else "🎙 Enable 'Hey Sagor' Wake Word",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
 
                 // App Exit & Home Navigation Card
                 Surface(
@@ -939,7 +1058,9 @@ fun SettingsScreen(
                                 ).show()
                                 context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .premierGlow(if (accessibilityEnabled) EmeraldReady else ArcCyan, cornerRadius = 12.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (accessibilityEnabled) EmeraldReady else ArcCyan,
@@ -960,7 +1081,9 @@ fun SettingsScreen(
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 runCatching { context.startActivity(intent) }
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .premierGlow(if (notifAccessEnabled) EmeraldReady else ArcCyan, cornerRadius = 12.dp),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, if (notifAccessEnabled) EmeraldReady else ArcCyan)
                         ) {
@@ -981,7 +1104,9 @@ fun SettingsScreen(
                                     )
                                 )
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .premierGlow(if (contactsCallGranted) EmeraldReady else ArcCyan, cornerRadius = 12.dp),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, if (contactsCallGranted) EmeraldReady else ArcCyan)
                         ) {

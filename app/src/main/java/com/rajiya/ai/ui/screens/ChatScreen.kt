@@ -63,7 +63,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.widget.Toast
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import com.rajiya.ai.data.PdfExporter
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -85,6 +88,8 @@ import com.rajiya.ai.data.ChatMessage
 import com.rajiya.ai.data.ImageUtils
 import com.rajiya.ai.state.RajiyaUiState
 import com.rajiya.ai.ui.components.JarvisBackdrop
+import com.rajiya.ai.ui.components.premierGlow
+import com.rajiya.ai.ui.components.premierGlowCircle
 import com.rajiya.ai.ui.components.MarkdownMessageView
 import com.rajiya.ai.ui.theme.AmberAlert
 import com.rajiya.ai.ui.theme.ArcCyan
@@ -251,7 +256,9 @@ fun ChatScreen(
                             1.dp,
                             if (uiState.isWebSearchEnabled) EmeraldReady.copy(alpha = 0.7f) else HudBorder
                         ),
-                        modifier = Modifier.clickable(onClick = onToggleWebSearch)
+                        modifier = Modifier
+                            .premierGlow(if (uiState.isWebSearchEnabled) EmeraldReady else ArcCyan, cornerRadius = 50.dp)
+                            .clickable(onClick = onToggleWebSearch)
                     ) {
                         Text(
                             text = if (uiState.isWebSearchEnabled) "Web ON" else "Web OFF",
@@ -650,6 +657,7 @@ fun ChatScreen(
                     Box(
                         modifier = Modifier
                             .size(42.dp)
+                            .premierGlowCircle(ArcCyan, enabled = canSend)
                             .clip(CircleShape)
                             .background(
                                 if (canSend) {
@@ -986,6 +994,44 @@ private fun ChatBubble(
                             color = if (isCopied) EmeraldReady else ArcCyan,
                             modifier = Modifier.clickable(onClick = onCopy)
                         )
+                        val bubbleCtx = LocalContext.current
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = ArcCyan.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.65f)),
+                            modifier = Modifier
+                                .premierGlow(ArcCyan, cornerRadius = 50.dp)
+                                .clickable {
+                                    val (_, statusMsg) = PdfExporter.saveToDownloads(bubbleCtx, message.text)
+                                    Toast.makeText(bubbleCtx, statusMsg, Toast.LENGTH_SHORT).show()
+                                }
+                        ) {
+                            Text(
+                                text = "📄 PDF",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ArcCyan,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = EmeraldReady.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, EmeraldReady.copy(alpha = 0.65f)),
+                            modifier = Modifier
+                                .premierGlow(EmeraldReady, cornerRadius = 50.dp)
+                                .clickable {
+                                    PdfExporter.shareAsPdf(bubbleCtx, message.text)
+                                }
+                        ) {
+                            Text(
+                                text = "↗ Share",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = EmeraldReady,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
                     }
                 }
 

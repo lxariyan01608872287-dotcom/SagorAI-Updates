@@ -59,6 +59,8 @@ import com.rajiya.ai.overlay.FloatingOrbService
 import com.rajiya.ai.state.AiConnectionStatus
 import com.rajiya.ai.state.RajiyaUiState
 import com.rajiya.ai.ui.components.JarvisBackdrop
+import com.rajiya.ai.ui.components.premierGlow
+import com.rajiya.ai.ui.components.premierGlowCircle
 import com.rajiya.ai.ui.components.RajiyaCoreOrb
 import com.rajiya.ai.ui.components.WaveVisualizer
 import com.rajiya.ai.ui.theme.AmberAlert
@@ -177,7 +179,9 @@ fun HomeScreen(
                     shape = RoundedCornerShape(50),
                     color = HudSurface.copy(alpha = 0.82f),
                     border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.45f)),
-                    modifier = Modifier.clickable(onClick = onOpenMemory)
+                    modifier = Modifier
+                        .premierGlow(ArcCyan, cornerRadius = 50.dp)
+                        .clickable(onClick = onOpenMemory)
                 ) {
                     Text(
                         text = if (memCount > 0) "MEMORY ($memCount)" else "MEMORY & ROUTINE",
@@ -194,7 +198,9 @@ fun HomeScreen(
                         1.dp,
                         if (orbActive) EmeraldReady else ArcCyan.copy(alpha = 0.45f)
                     ),
-                    modifier = Modifier.clickable {
+                    modifier = Modifier
+                        .premierGlow(if (orbActive) EmeraldReady else ArcCyan, cornerRadius = 50.dp)
+                        .clickable {
                         if (!Settings.canDrawOverlays(context)) {
                             Toast.makeText(
                                 context,
@@ -350,6 +356,7 @@ private fun VoiceActivationOrbButton(onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(86.dp)
+            .premierGlowCircle(ArcCyan)
             .clip(CircleShape)
             .background(Brush.linearGradient(listOf(ArcCyan, ReactorBlue)))
             .border(2.dp, InkPrimary.copy(alpha = 0.45f), CircleShape)
@@ -371,6 +378,7 @@ private fun HudActionCircle(icon: ImageVector, label: String, onClick: () -> Uni
         Box(
             modifier = Modifier
                 .size(56.dp)
+                .premierGlowCircle(ArcCyan)
                 .clip(CircleShape)
                 .background(HudSurface.copy(alpha = 0.85f))
                 .border(1.dp, ArcCyan.copy(alpha = 0.45f), CircleShape)

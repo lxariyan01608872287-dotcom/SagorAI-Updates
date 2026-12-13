@@ -12,6 +12,22 @@ import java.util.Locale
 
 object ReminderScheduler {
 
+
+    fun parseTimeAndSchedule(context: Context, title: String, timeHint: String): Pair<Boolean, String> {
+        val clean = timeHint.trim().lowercase()
+        if (clean.isEmpty()) return false to "No time specified."
+        val match = Regex("(\\d{1,2})(?::(\\d{1,2}))?").find(clean)
+            ?: return false to "Could not parse time from '$timeHint'."
+        var hour = match.groupValues[1].toIntOrNull() ?: return false to "Invalid hour."
+        val minute = match.groupValues[2].toIntOrNull() ?: 0
+        val isPm = clean.contains("pm") || clean.contains("বিকাল") || clean.contains("সন্ধ্যা") || clean.contains("রাত")
+        val isAm = clean.contains("am") || clean.contains("সকাল") || clean.contains("ভোর")
+        if (isPm && hour in 1..11) hour += 12
+        if (isAm && hour == 12) hour = 0
+        if (hour !in 0..23) return false to "Hour out of range."
+        return schedule(context, title, hour = hour, minute = minute)
+    }
+
     fun schedule(
         context: Context,
         title: String,

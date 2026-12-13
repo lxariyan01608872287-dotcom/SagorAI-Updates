@@ -14,6 +14,8 @@ import com.rajiya.ai.ai.GeminiLiveListener
 import com.rajiya.ai.ai.GeminiLiveService
 import com.rajiya.ai.audio.LiveVoiceForegroundService
 import com.rajiya.ai.audio.VoiceAudioManager
+import com.rajiya.ai.audio.WakeWordService
+import com.rajiya.ai.notifications.ReminderScheduler
 import com.rajiya.ai.overlay.FloatingOrbService
 import com.rajiya.ai.data.AppUpdateChecker
 import com.rajiya.ai.data.AppUpdateInfo
@@ -99,6 +101,7 @@ data class RajiyaUiState(
     val isTranslatorMode: Boolean = false,
     val translatorTargetLang: String = "English",
     val isAutoReadNotifEnabled: Boolean = false,
+    val isWakeWordEnabled: Boolean = false,
     val ownerGithubTokenSaved: Boolean = false,
     val ownerLicenses: List<LicenseEntry> = emptyList(),
     val isOwnerLicensesLoading: Boolean = false,
@@ -138,6 +141,15 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         LiveVoiceForegroundService.onStopRequested = { stopLiveSession() }
+        WakeWordService.onWakeTriggered = { startLiveSession() }
+        val wakeEnabled = repo.isWakeWordEnabled()
+        if (wakeEnabled && androidx.core.content.ContextCompat.checkSelfPermission(
+                application,
+                android.Manifest.permission.RECORD_AUDIO
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            runCatching { WakeWordService.start(application) }
+        }
         observeIncomingNotifications()
         _uiState.update { it.copy(ownerGithubTokenSaved = licenseManager.getOwnerGithubToken().isNotBlank()) }
         val key = repo.getApiKey()
@@ -154,6 +166,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 selectedLiveModel = liveModel,
                 selectedVoiceName = voiceName,
                 preferredLanguage = lang,
+                isWakeWordEnabled = wakeEnabled,
                 chatMessages = savedMessages,
                 personalMemories = memorySnap.memories,
                 dailyRoutines = memorySnap.routines,
@@ -237,6 +250,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         liveSessionActive = true
+        WakeWordService.isPausedForLiveVoice = true
         newLiveInputTurn = true
         newLiveOutputTurn = true
         _uiState.update {
@@ -421,6 +435,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         screenShareJob = null
         FloatingOrbService.isListening = false
         liveSessionActive = false
+        WakeWordService.isPausedForLiveVoice = false
         audioManager.stop()
         liveService.disconnect(silent = true)
         LiveVoiceForegroundService.stop(getApplication())
@@ -441,6 +456,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         screenShareJob?.cancel()
         screenShareJob = null
         liveSessionActive = false
+        WakeWordService.isPausedForLiveVoice = false
         audioManager.stop()
         liveService.disconnect(silent = true)
         LiveVoiceForegroundService.stop(getApplication())
@@ -499,11 +515,11 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun createOwnerLicense(note: String) {
+    fun createOwnerLicense(note: String, durationDays: Int = 0) {
         if (!_uiState.value.licenseStatus.isMaster || _uiState.value.isOwnerLicensesLoading) return
         viewModelScope.launch {
             _uiState.update { it.copy(isOwnerLicensesLoading = true, ownerLicenseMessage = "") }
-            val (created, list, err) = licenseManager.createNewLicense(note)
+            val (created, list, err) = licenseManager.createNewLicense(note, durationDays)
             _uiState.update {
                 it.copy(
                     ownerLicenses = list ?: it.ownerLicenses,
@@ -547,6 +563,29 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         if (liveSessionActive && _uiState.value.isTranslatorMode) {
             stopLiveSession()
             startLiveSession()
+        }
+    }
+
+    fun toggleWakeWord() {
+        val ctx = getApplication<Application>()
+        val next = !_uiState.value.isWakeWordEnabled
+        if (next && androidx.core.content.ContextCompat.checkSelfPermission(
+                ctx,
+                android.Manifest.permission.RECORD_AUDIO
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            _uiState.update {
+                it.copy(voiceError = "Hands-free 'Hey Sagor' চালু করতে Microphone পারমিশন দিন।")
+            }
+            return
+        }
+        repo.setWakeWordEnabled(next)
+        _uiState.update { it.copy(isWakeWordEnabled = next) }
+        if (next) {
+            WakeWordService.isPausedForLiveVoice = liveSessionActive
+            runCatching { WakeWordService.start(ctx) }
+        } else {
+            runCatching { WakeWordService.stop(ctx) }
         }
     }
 
@@ -917,6 +956,9 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
 
     fun addRoutine(title: String, timeHint: String) {
         val snap = memoryRepo.addRoutine(title, timeHint)
+        if (timeHint.isNotBlank()) {
+            runCatching { ReminderScheduler.parseTimeAndSchedule(getApplication(), title, timeHint) }
+        }
         _uiState.update { it.copy(dailyRoutines = snap.routines) }
     }
 

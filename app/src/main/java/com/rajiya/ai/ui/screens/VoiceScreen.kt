@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -66,6 +67,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.rajiya.ai.state.RajiyaUiState
 import com.rajiya.ai.state.VoiceSessionState
 import com.rajiya.ai.ui.components.JarvisBackdrop
+import com.rajiya.ai.ui.components.premierGlow
+import com.rajiya.ai.ui.components.premierGlowCircle
 import com.rajiya.ai.ui.components.RajiyaCoreOrb
 import com.rajiya.ai.ui.components.WaveVisualizer
 import com.rajiya.ai.ui.theme.AmberAlert
@@ -88,6 +91,7 @@ fun VoiceScreen(
     onToggleTranslatorMode: () -> Unit = {},
     onSelectTranslatorLang: (String) -> Unit = {},
     onToggleAutoReadNotif: () -> Unit = {},
+    onToggleWakeWord: () -> Unit = {},
     onInterruptSpeaking: () -> Unit,
     onClearError: () -> Unit,
     onAppBackgrounded: () -> Unit,
@@ -194,7 +198,9 @@ fun VoiceScreen(
                     shape = RoundedCornerShape(50),
                     color = if (uiState.isScreenShareEnabled) EmeraldReady.copy(alpha = 0.16f) else HudSurface.copy(alpha = 0.88f),
                     border = BorderStroke(1.dp, if (uiState.isScreenShareEnabled) EmeraldReady else HudBorder),
-                    modifier = Modifier.clickable { onToggleScreenShare() }
+                    modifier = Modifier
+                        .premierGlow(if (uiState.isScreenShareEnabled) EmeraldReady else ArcCyan, cornerRadius = 50.dp)
+                        .clickable { onToggleScreenShare() }
                 ) {
                     Text(
                         text = if (uiState.isScreenShareEnabled) "👁 Screen ON" else "👁 Screen OFF",
@@ -215,7 +221,9 @@ fun VoiceScreen(
                     shape = RoundedCornerShape(50),
                     color = if (uiState.isTranslatorMode) ArcCyan.copy(alpha = 0.2f) else HudSurface,
                     border = BorderStroke(1.dp, if (uiState.isTranslatorMode) ArcCyan else HudBorder),
-                    modifier = Modifier.clickable { onToggleTranslatorMode() }
+                    modifier = Modifier
+                        .premierGlow(ArcCyan, cornerRadius = 50.dp)
+                        .clickable { onToggleTranslatorMode() }
                 ) {
                     Text(
                         text = if (uiState.isTranslatorMode) "🌐 Translate: ${uiState.translatorTargetLang}" else "🌐 Translate OFF",
@@ -251,13 +259,37 @@ fun VoiceScreen(
                     shape = RoundedCornerShape(50),
                     color = if (uiState.isAutoReadNotifEnabled) EmeraldReady.copy(alpha = 0.18f) else HudSurface,
                     border = BorderStroke(1.dp, if (uiState.isAutoReadNotifEnabled) EmeraldReady else HudBorder),
-                    modifier = Modifier.clickable { onToggleAutoReadNotif() }
+                    modifier = Modifier
+                        .premierGlow(if (uiState.isAutoReadNotifEnabled) EmeraldReady else ArcCyan, cornerRadius = 50.dp)
+                        .clickable { onToggleAutoReadNotif() }
                 ) {
                     Text(
                         text = if (uiState.isAutoReadNotifEnabled) "🔔 Notif ON" else "🔔 Notif OFF",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (uiState.isAutoReadNotifEnabled) EmeraldReady else InkSecondary,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (uiState.isWakeWordEnabled) ArcCyan.copy(alpha = 0.22f) else HudSurface,
+                    border = BorderStroke(
+                        1.dp,
+                        Brush.horizontalGradient(
+                            if (uiState.isWakeWordEnabled) listOf(ArcCyan, EmeraldReady) else listOf(HudBorder, ArcCyan.copy(alpha = 0.4f))
+                        )
+                    ),
+                    modifier = Modifier
+                        .premierGlow(if (uiState.isWakeWordEnabled) EmeraldReady else ArcCyan, cornerRadius = 50.dp)
+                        .clickable { onToggleWakeWord() }
+                ) {
+                    Text(
+                        text = if (uiState.isWakeWordEnabled) "🎙 Hey Sagor ON" else "🎙 Hey Sagor OFF",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (uiState.isWakeWordEnabled) ArcCyan else InkSecondary,
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                     )
                 }
@@ -515,6 +547,7 @@ fun VoiceScreen(
                 Box(
                     modifier = Modifier
                         .size(78.dp)
+                        .premierGlowCircle(if (isSessionActive) Color(0xFFFF5252) else ArcCyan)
                         .clip(CircleShape)
                         .background(
                             if (isSessionActive) {
@@ -555,8 +588,9 @@ fun VoiceScreen(
                         onStopLiveSession()
                         onOpenChat()
                     },
+                    modifier = Modifier.premierGlow(ArcCyan, cornerRadius = 50.dp),
                     shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, HudBorder)
+                    border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.65f))
                 ) {
                     Text("Text Chat", color = ArcCyan, fontSize = 12.sp)
                 }

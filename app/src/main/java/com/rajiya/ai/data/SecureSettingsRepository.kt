@@ -67,6 +67,12 @@ class SecureSettingsRepository(context: Context) {
         appPrefs.edit().putString(KEY_LANGUAGE, language).apply()
     }
 
+    fun isWakeWordEnabled(): Boolean = appPrefs.getBoolean("wake_word_enabled", false)
+
+    fun setWakeWordEnabled(enabled: Boolean) {
+        appPrefs.edit().putBoolean("wake_word_enabled", enabled).apply()
+    }
+
     companion object {
         private const val KEY_GEMINI_API = "gemini_api_key"
         private const val KEY_TEXT_MODEL = "gemini_text_model"

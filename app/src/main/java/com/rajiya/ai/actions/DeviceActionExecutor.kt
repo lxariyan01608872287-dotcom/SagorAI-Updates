@@ -5,7 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.app.ActivityManager
 import android.media.AudioManager
+import android.os.BatteryManager
+import android.os.Environment
+import android.os.StatFs
 import android.net.Uri
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -72,6 +76,8 @@ class DeviceActionExecutor(
                     minute = if (args.has("minute")) args.optInt("minute") else null,
                     delayMinutes = if (args.has("delay_minutes")) args.optInt("delay_minutes") else null
                 )
+                "get_device_status" -> getDeviceStatus()
+                "adjust_device_control" -> adjustDeviceControl(args.optString("action", ""))
                 "open_app" -> openApp(args.optString("app_name", ""))
                 "play_youtube_song" -> playYouTubeSong(args.optString("query", ""))
                 "send_app_message" -> sendAppMessage(
@@ -215,6 +221,69 @@ class DeviceActionExecutor(
             summary = detail,
             payload = JSONObject().put("ok", ok).put("detail", detail)
         )
+    }
+
+    private fun getDeviceStatus(): ActionOutcome {
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        val batteryPct = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+        val isCharging = bm?.isCharging ?: false
+
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val memInfo = ActivityManager.MemoryInfo()
+        am?.getMemoryInfo(memInfo)
+        val availRamGb = String.format("%.1f", memInfo.availMem / (1024.0 * 1024.0 * 1024.0))
+        val totalRamGb = String.format("%.1f", memInfo.totalMem / (1024.0 * 1024.0 * 1024.0))
+
+        val stat = StatFs(Environment.getDataDirectory().path)
+        val availStorageGb = String.format("%.1f", stat.availableBytes / (1024.0 * 1024.0 * 1024.0))
+        val totalStorageGb = String.format("%.1f", stat.totalBytes / (1024.0 * 1024.0 * 1024.0))
+
+        val summary = "Battery: $batteryPct%${if (isCharging) " (Charging)" else ""} | RAM free: $availRamGb/$totalRamGb GB | Storage free: $availStorageGb/$totalStorageGb GB"
+        return ActionOutcome(
+            true,
+            summary,
+            JSONObject()
+                .put("ok", true)
+                .put("battery_percent", batteryPct)
+                .put("is_charging", isCharging)
+                .put("ram_free_gb", availRamGb)
+                .put("ram_total_gb", totalRamGb)
+                .put("storage_free_gb", availStorageGb)
+                .put("storage_total_gb", totalStorageGb)
+        )
+    }
+
+    private fun adjustDeviceControl(action: String): ActionOutcome {
+        val act = action.trim().lowercase()
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        return when (act) {
+            "volume_up" -> {
+                audio?.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                ActionOutcome(true, "Increased media volume", JSONObject().put("ok", true).put("action", act))
+            }
+            "volume_down" -> {
+                audio?.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+                ActionOutcome(true, "Decreased media volume", JSONObject().put("ok", true).put("action", act))
+            }
+            "mute" -> {
+                audio?.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI)
+                ActionOutcome(true, "Muted media audio", JSONObject().put("ok", true).put("action", act))
+            }
+            "unmute" -> {
+                audio?.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, AudioManager.FLAG_SHOW_UI)
+                ActionOutcome(true, "Unmuted media audio", JSONObject().put("ok", true).put("action", act))
+            }
+            "bluetooth_settings" -> {
+                context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                ActionOutcome(true, "Opened Bluetooth settings", JSONObject().put("ok", true).put("action", act))
+            }
+            "brightness_settings", "display_settings" -> {
+                context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                ActionOutcome(true, "Opened Display & Brightness settings", JSONObject().put("ok", true).put("action", act))
+            }
+            "wifi_panel" -> openWifiPanel()
+            else -> ActionOutcome(false, "Unknown control action: $action", JSONObject().put("ok", false).put("error", "Unknown control action"))
+        }
     }
 
     private fun setSmartReminder(title: String, hour: Int?, minute: Int?, delayMinutes: Int?): ActionOutcome {
@@ -1052,6 +1121,23 @@ class DeviceActionExecutor(
                             .put("sender", JSONObject().put("type", "STRING").put("description", "Sender name or app name"))
                             .put("message", JSONObject().put("type", "STRING").put("description", "Reply message text")),
                         required = listOf("message")
+                    )
+                )
+                put(
+                    fn(
+                        name = "get_device_status",
+                        description = "Get phone battery percentage, charging state, free RAM, and free internal storage.",
+                        properties = JSONObject(),
+                        required = emptyList()
+                    )
+                )
+                put(
+                    fn(
+                        name = "adjust_device_control",
+                        description = "Adjust volume (volume_up, volume_down, mute, unmute) or open Bluetooth, Brightness/Display, or Wi-Fi settings.",
+                        properties = JSONObject()
+                            .put("action", JSONObject().put("type", "STRING").put("description", "One of: volume_up, volume_down, mute, unmute, bluetooth_settings, brightness_settings, wifi_panel")),
+                        required = listOf("action")
                     )
                 )
                 put(

@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rajiya.ai.ui.components.JarvisBackdrop
+import com.rajiya.ai.ui.components.premierGlow
 import com.rajiya.ai.ui.theme.ArcCyan
 import com.rajiya.ai.ui.theme.EmeraldReady
 import com.rajiya.ai.ui.theme.HudBorder
@@ -178,6 +179,7 @@ fun LicenseLockScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
+                    .premierGlow(ArcCyan, cornerRadius = 50.dp, enabled = !isChecking && licenseInput.isNotBlank())
             ) {
                 if (isChecking) {
                     CircularProgressIndicator(
@@ -224,7 +226,7 @@ fun LicenseLockScreen(
                             },
                             shape = RoundedCornerShape(50),
                             border = BorderStroke(1.dp, EmeraldReady.copy(alpha = 0.7f)),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).premierGlow(ArcCyan, cornerRadius = 50.dp).premierGlow(EmeraldReady, cornerRadius = 50.dp)
                         ) {
                             Text("WhatsApp", color = EmeraldReady, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
