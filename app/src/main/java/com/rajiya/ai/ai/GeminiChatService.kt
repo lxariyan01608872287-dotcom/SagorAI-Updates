@@ -22,7 +22,9 @@ sealed class ChatApiResult {
         val generatedImageBase64: String? = null,
         val generatedImageMimeType: String = "image/png",
         val generatedVideoBase64: String? = null,
-        val generatedVideoMimeType: String = "video/mp4"
+        val generatedVideoMimeType: String = "video/mp4",
+        val appHtmlPath: String? = null,
+        val appTitle: String? = null
     ) : ChatApiResult()
     data class Failure(val errorMessage: String) : ChatApiResult()
 }
@@ -34,9 +36,9 @@ object GeminiChatService {
         "understand Bangla, English, and Banglish, and respond in the user's preferred language. " +
         "You HAVE full Android device-control tools provided in your function declarations (lock_phone, open_lock_settings, " +
         "go_home, go_back, open_recent_apps, next_video, previous_video, pause_or_play_video, scroll_screen, open_app, run_termux_command, " +
-        "send_app_message, play_youtube_song, toggle_flashlight, set_alarm, set_timer, dial_phone, open_sms, open_whatsapp). " +
+        "send_app_message, play_youtube_song, toggle_flashlight, set_alarm, set_timer, dial_phone, open_sms, open_whatsapp, build_app_or_platform). " +
         "Whenever the user asks to perform any phone action, ALWAYS call the matching tool immediately and NEVER say you lack permission. " +
-        "When the user asks to create an app, write scripts, edit projects, or build an APK via Termux, ALWAYS use run_termux_command immediately with a self-contained bash command (e.g., writing files and running gradle assembleDebug, saving the output APK to /sdcard/Download/) so it runs silently in the background—NEVER claim you cannot compile code or run Termux commands. " +
+        "When the user asks to build a web app, website, portal, dashboard, game, or digital platform, ALWAYS call build_app_or_platform immediately with a complete, modern, responsive, self-contained HTML5+CSS+JS document. When the user explicitly asks to compile an Android APK via Termux, ALWAYS use run_termux_command immediately with a self-contained bash command (e.g., writing files and running gradle assembleDebug, saving the output APK to /sdcard/Download/) so it runs silently in the background—NEVER claim you cannot compile code or run Termux commands. " +
         "When an image is provided, analyze it carefully (translate text, solve math/code, or explain objects clearly). " +
         "When web search is available for current news, weather, scores, or prices, provide accurate up-to-date answers."
 
@@ -303,12 +305,18 @@ object GeminiChatService {
             contentsArray.put(candidateContent)
             val responseParts = JSONArray()
             val summaries = mutableListOf<String>()
+            var builtAppPath: String? = null
+            var builtAppTitle: String? = null
 
             for (fc in functionCalls) {
                 val fnName = fc.optString("name", "")
                 val fnArgs = fc.optJSONObject("args") ?: JSONObject()
                 val outcome = onExecuteAction(fnName, fnArgs)
                 summaries.add(outcome.summary)
+                if (outcome.payload.has("appPath")) {
+                    builtAppPath = outcome.payload.optString("appPath").ifBlank { null }
+                    builtAppTitle = outcome.payload.optString("appTitle").ifBlank { null }
+                }
 
                 responseParts.put(
                     JSONObject().put(
@@ -345,11 +353,13 @@ object GeminiChatService {
                 }.trim()
                 return@withContext ChatApiResult.Success(
                     reply = reply2.ifBlank { actionBanner },
-                    actionSummary = actionBanner
+                    actionSummary = actionBanner,
+                    appHtmlPath = builtAppPath,
+                    appTitle = builtAppTitle
                 )
             }
 
-            ChatApiResult.Success(reply = actionBanner, actionSummary = actionBanner)
+            ChatApiResult.Success(reply = actionBanner, actionSummary = actionBanner, appHtmlPath = builtAppPath, appTitle = builtAppTitle)
         } catch (_: UnknownHostException) {
             ChatApiResult.Failure("No internet connection. Check your network and retry.")
         } catch (_: SocketTimeoutException) {
@@ -700,6 +710,41 @@ object GeminiChatService {
             return onExecuteAction("pause_or_play_video", JSONObject())
         }
         return null
+    }
+
+    suspend fun generateAppHtml(
+        apiKey: String,
+        model: String,
+        prompt: String
+    ): Result<Triple<String, String, String>> = withContext(Dispatchers.IO) {
+        val trimmedKey = apiKey.trim()
+        if (trimmedKey.isEmpty()) return@withContext Result.failure(Exception("API key required"))
+        val sys = "You are an expert full-stack web app & platform architect. Return ONLY a JSON object with keys: title, category, html_code. html_code must be a complete, self-contained, mobile-responsive HTML5 document with modern dark/vibrant CSS and working interactive JavaScript (no external dependencies). Do not wrap in markdown."
+        val contents = JSONArray().put(
+            JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+        )
+        val genCfg = JSONObject()
+            .put("responseMimeType", "application/json")
+            .put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+        var res = postGenerateContent(trimmedKey, model, sys, contents, null, genCfg)
+        if (res is ChatApiResult.Failure && res.errorMessage.contains("400")) {
+            res = postGenerateContent(trimmedKey, model, sys, contents, null, null)
+        }
+        if (res is ChatApiResult.Failure) return@withContext Result.failure(Exception(res.errorMessage))
+        try {
+            val root = JSONObject((res as ChatApiResult.Success).reply)
+            val txt = root.optJSONArray("candidates")?.optJSONObject(0)
+                ?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)
+                ?.optString("text", "").orEmpty()
+            val obj = JSONObject(txt)
+            val title = obj.optString("title", "SAGOR App").ifBlank { "SAGOR App" }
+            val cat = obj.optString("category", "Web Platform").ifBlank { "Web Platform" }
+            val html = obj.optString("html_code", "")
+            if (html.isBlank()) Result.failure(Exception("Empty HTML generated"))
+            else Result.success(Triple(title, cat, html))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     private fun looksLikeDeviceCommand(text: String): Boolean {

@@ -17,7 +17,9 @@ import com.rajiya.ai.audio.VoiceAudioManager
 import com.rajiya.ai.audio.WakeWordService
 import com.rajiya.ai.notifications.ReminderScheduler
 import com.rajiya.ai.overlay.FloatingOrbService
+import com.rajiya.ai.data.AppBuilderRepository
 import com.rajiya.ai.data.AppUpdateChecker
+import com.rajiya.ai.data.BuiltAppItem
 import com.rajiya.ai.data.AppUpdateInfo
 import com.rajiya.ai.data.ChatHistoryRepository
 import com.rajiya.ai.data.ChatMessage
@@ -102,6 +104,9 @@ data class RajiyaUiState(
     val translatorTargetLang: String = "English",
     val isAutoReadNotifEnabled: Boolean = false,
     val isWakeWordEnabled: Boolean = false,
+    val builtApps: List<BuiltAppItem> = emptyList(),
+    val activePreviewApp: BuiltAppItem? = null,
+    val isBuildingApp: Boolean = false,
     val ownerGithubTokenSaved: Boolean = false,
     val ownerLicenses: List<LicenseEntry> = emptyList(),
     val isOwnerLicensesLoading: Boolean = false,
@@ -123,6 +128,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
     private val audioManager = VoiceAudioManager()
     private val memoryRepo = PersonalMemoryRepository(application)
     private val licenseManager = LicenseManager(application)
+    private val appBuilderRepo = AppBuilderRepository(application)
     private val deviceActions = DeviceActionExecutor(application, memoryRepo)
 
     private val _uiState = MutableStateFlow(RajiyaUiState())
@@ -167,6 +173,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 selectedVoiceName = voiceName,
                 preferredLanguage = lang,
                 isWakeWordEnabled = wakeEnabled,
+                builtApps = appBuilderRepo.listApps(),
                 chatMessages = savedMessages,
                 personalMemories = memorySnap.memories,
                 dailyRoutines = memorySnap.routines,
@@ -885,7 +892,9 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                     timestamp = nowTime(),
                     imagePath = generatedPath,
                     videoPath = generatedVideoPath,
-                    sources = res.sources
+                    sources = res.sources,
+                    appHtmlPath = res.appHtmlPath,
+                    appTitle = res.appTitle
                 )
                 val nextList = _uiState.value.chatMessages + aiMsg
                 chatRepo.saveMessages(nextList)
@@ -893,7 +902,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         chatMessages = nextList,
                         isChatLoading = false,
-                        lastExecutedAction = res.actionSummary
+                        lastExecutedAction = res.actionSummary,
+                        builtApps = if (!res.appHtmlPath.isNullOrBlank()) appBuilderRepo.listApps() else it.builtApps
                     )
                 }
             }
@@ -1152,6 +1162,57 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         }
+    }
+
+    fun buildAppOrPlatform(prompt: String) {
+        val state = _uiState.value
+        if (state.isBuildingApp || state.savedApiKey.isBlank()) return
+        _uiState.update { it.copy(isBuildingApp = true) }
+        viewModelScope.launch {
+            val res = GeminiChatService.generateAppHtml(state.savedApiKey, state.selectedModel, prompt)
+            res.onSuccess { (title, cat, html) ->
+                val saved = appBuilderRepo.saveApp(title, cat, html)
+                _uiState.update {
+                    it.copy(
+                        isBuildingApp = false,
+                        builtApps = appBuilderRepo.listApps(),
+                        activePreviewApp = saved
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isBuildingApp = false,
+                        lastExecutedAction = "Build failed: ${err.localizedMessage ?: "Try again"}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun openAppPreview(item: BuiltAppItem) {
+        _uiState.update { it.copy(activePreviewApp = item) }
+    }
+
+    fun openAppPreviewByPath(path: String, title: String) {
+        val existing = _uiState.value.builtApps.firstOrNull { it.filePath == path }
+        val item = existing ?: BuiltAppItem(
+            id = "chat_${System.currentTimeMillis()}",
+            title = title.ifBlank { "SAGOR App" },
+            category = "Web Platform",
+            filePath = path,
+            createdAt = nowTime()
+        )
+        _uiState.update { it.copy(activePreviewApp = item) }
+    }
+
+    fun closeAppPreview() {
+        _uiState.update { it.copy(activePreviewApp = null) }
+    }
+
+    fun deleteBuiltApp(id: String) {
+        val next = appBuilderRepo.deleteApp(id)
+        _uiState.update { it.copy(builtApps = next) }
     }
 
     fun clearSettingsMessages() {

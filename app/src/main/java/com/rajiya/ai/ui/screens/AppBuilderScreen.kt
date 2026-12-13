@@ -1,0 +1,501 @@
+package com.rajiya.ai.ui.screens
+
+import android.annotation.SuppressLint
+import android.view.ViewGroup
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.rajiya.ai.data.AppBuilderRepository
+import com.rajiya.ai.data.BuiltAppItem
+import com.rajiya.ai.state.RajiyaUiState
+import com.rajiya.ai.ui.components.JarvisBackdrop
+import com.rajiya.ai.ui.components.premierGlow
+import com.rajiya.ai.ui.theme.ArcCyan
+import com.rajiya.ai.ui.theme.EmeraldReady
+import com.rajiya.ai.ui.theme.HudBorder
+import com.rajiya.ai.ui.theme.HudSurface
+import com.rajiya.ai.ui.theme.InkPrimary
+import com.rajiya.ai.ui.theme.InkSecondary
+import com.rajiya.ai.ui.theme.ReactorBlue
+import com.rajiya.ai.ui.theme.VoidBlack
+import java.io.File
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun AppBuilderScreen(
+    uiState: RajiyaUiState,
+    onBuildApp: (String) -> Unit,
+    onOpenPreview: (BuiltAppItem) -> Unit,
+    onClosePreview: () -> Unit,
+    onDeleteApp: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var promptDraft by remember { mutableStateOf("") }
+    var showCodeView by remember { mutableStateOf(false) }
+
+    val previewItem = uiState.activePreviewApp
+
+    JarvisBackdrop {
+        if (previewItem != null) {
+            val htmlSource = remember(previewItem.filePath) {
+                runCatching { File(previewItem.filePath).readText(Charsets.UTF_8) }.getOrDefault("")
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        IconButton(onClick = {
+                            showCodeView = false
+                            onClosePreview()
+                        }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close", tint = ArcCyan)
+                        }
+                        Column {
+                            Text(
+                                text = previewItem.title,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ArcCyan,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "${previewItem.category} • Live Interactive Preview",
+                                fontSize = 10.sp,
+                                color = EmeraldReady
+                            )
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = HudSurface,
+                            border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.7f)),
+                            modifier = Modifier
+                                .premierGlow(ArcCyan, cornerRadius = 50.dp)
+                                .clickable { showCodeView = !showCodeView }
+                        ) {
+                            Text(
+                                text = if (showCodeView) "▶ Preview" else "</> Code",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ArcCyan,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xFF092A22),
+                            border = BorderStroke(1.dp, EmeraldReady),
+                            modifier = Modifier
+                                .premierGlow(EmeraldReady, cornerRadius = 50.dp)
+                                .clickable {
+                                    val (_, msg) = AppBuilderRepository.exportToDownloads(
+                                        context,
+                                        previewItem.title,
+                                        previewItem.filePath
+                                    )
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
+                        ) {
+                            Text(
+                                text = "⬇ Save",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = EmeraldReady,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xFF0A2436),
+                            border = BorderStroke(1.dp, ArcCyan),
+                            modifier = Modifier
+                                .premierGlow(ArcCyan, cornerRadius = 50.dp)
+                                .clickable {
+                                    AppBuilderRepository.shareHtml(context, previewItem.title, previewItem.filePath)
+                                }
+                        ) {
+                            Text(
+                                text = "↗ Share",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ArcCyan,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = VoidBlack,
+                    border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.55f))
+                ) {
+                    if (showCodeView) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("HTML / CSS / JS Source", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ArcCyan)
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = ArcCyan.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, ArcCyan),
+                                    modifier = Modifier.clickable {
+                                        clipboard.setText(AnnotatedString(htmlSource))
+                                        Toast.makeText(context, "Code copied!", Toast.LENGTH_SHORT).show()
+                                    }
+                                ) {
+                                    Text(
+                                        text = "Copy Code",
+                                        fontSize = 11.sp,
+                                        color = ArcCyan,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                Text(
+                                    text = htmlSource,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = InkPrimary
+                                )
+                            }
+                        }
+                    } else {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { ctx ->
+                                WebView(ctx).apply {
+                                    layoutParams = ViewGroup.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.MATCH_PARENT
+                                    )
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.allowFileAccess = true
+                                    webViewClient = WebViewClient()
+                                    webChromeClient = WebChromeClient()
+                                    loadDataWithBaseURL("https://sagor.local/", htmlSource, "text/html", "UTF-8", null)
+                                }
+                            },
+                            update = { webView ->
+                                webView.loadDataWithBaseURL("https://sagor.local/", htmlSource, "text/html", "UTF-8", null)
+                            }
+                        )
+                    }
+                }
+            }
+            return@JarvisBackdrop
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = ArcCyan)
+                }
+                Column {
+                    Text(
+                        text = "APP & PLATFORM STUDIO",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.2.sp,
+                        color = ArcCyan
+                    )
+                    Text(
+                        text = "Build Web Apps, Portals, Dashboards & Platforms",
+                        fontSize = 11.sp,
+                        color = InkSecondary
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = HudSurface.copy(alpha = 0.90f),
+                border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.5f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = promptDraft,
+                        onValueChange = { promptDraft = it },
+                        placeholder = {
+                            Text(
+                                "যেমন: একটি ই-কমার্স শপ বা স্টুডেন্ট পোর্টাল প্লাটফর্ম বানাও...",
+                                fontSize = 12.sp,
+                                color = InkSecondary
+                            )
+                        },
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = ArcCyan,
+                            unfocusedBorderColor = HudBorder,
+                            focusedTextColor = InkPrimary,
+                            unfocusedTextColor = InkPrimary
+                        )
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            "🛒 E-Commerce Shop" to "Build a modern dark-themed E-Commerce shopping platform with product cards, add to cart, quantity controls, and checkout summary.",
+                            "📊 Business Dashboard" to "Build an interactive SaaS business analytics dashboard platform with KPI cards, revenue chart, recent orders table, and dark mode UI.",
+                            "🎓 Learning Portal" to "Build an interactive online course & quiz learning platform with lesson modules, progress tracker, and instant quiz scoring.",
+                            "💼 Portfolio Site" to "Build a sleek modern personal portfolio and agency landing page platform with services, project showcase, and contact form.",
+                            "🎮 Arcade Game" to "Build a fun, touch-friendly neon Space Shooter / Brick Breaker mini game app with score counter and restart button."
+                        ).forEach { (label, tplPrompt) ->
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = VoidBlack.copy(alpha = 0.7f),
+                                border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .premierGlow(ArcCyan, cornerRadius = 50.dp)
+                                    .clickable(enabled = !uiState.isBuildingApp) {
+                                        onBuildApp(tplPrompt)
+                                    }
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ArcCyan,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            if (promptDraft.isNotBlank()) {
+                                val p = promptDraft
+                                promptDraft = ""
+                                onBuildApp(p)
+                            }
+                        },
+                        enabled = !uiState.isBuildingApp && promptDraft.isNotBlank(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .premierGlow(ArcCyan, cornerRadius = 14.dp, enabled = !uiState.isBuildingApp && promptDraft.isNotBlank()),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.3.dp, Brush.horizontalGradient(listOf(ArcCyan, ReactorBlue))),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF0A2436),
+                            contentColor = ArcCyan
+                        )
+                    ) {
+                        if (uiState.isBuildingApp) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = ArcCyan)
+                            Spacer(Modifier.size(8.dp))
+                            Text("Building App / Platform...", fontWeight = FontWeight.Bold)
+                        } else {
+                            Text("🚀 Build App / Platform Now", fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Text(
+                text = "MY BUILT APPS & PLATFORMS (${uiState.builtApps.size})",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = InkSecondary
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            if (uiState.builtApps.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = HudSurface.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, HudBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "এখনো কোনো অ্যাপ বা প্লাটফর্ম তৈরি করা হয়নি। উপরের বক্সে লিখুন অথবা যেকোনো টেমপ্লেটে ট্যাপ করুন!",
+                        fontSize = 12.sp,
+                        color = InkSecondary,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(uiState.builtApps, key = { it.id }) { item ->
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = HudSurface.copy(alpha = 0.88f),
+                            border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.45f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(item.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = InkPrimary)
+                                        Text("${item.category} • ${item.createdAt}", fontSize = 11.sp, color = InkSecondary)
+                                    }
+                                    IconButton(onClick = { onDeleteApp(item.id) }) {
+                                        Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = Color(0xFFFF6E6E))
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { onOpenPreview(item) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .premierGlow(ArcCyan, cornerRadius = 10.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, ArcCyan)
+                                    ) {
+                                        Text("▶ Launch", color = ArcCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            val (_, msg) = AppBuilderRepository.exportToDownloads(context, item.title, item.filePath)
+                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .premierGlow(EmeraldReady, cornerRadius = 10.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, EmeraldReady)
+                                    ) {
+                                        Text("⬇ HTML", color = EmeraldReady, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { AppBuilderRepository.shareHtml(context, item.title, item.filePath) },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, HudBorder)
+                                    ) {
+                                        Text("↗ Share", color = InkPrimary, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

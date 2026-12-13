@@ -17,6 +17,7 @@ import android.os.Build
 import android.provider.AlarmClock
 import android.provider.Settings
 import com.rajiya.ai.accessibility.RajiyaAccessibilityService
+import com.rajiya.ai.data.AppBuilderRepository
 import com.rajiya.ai.data.ContactsHelper
 import com.rajiya.ai.data.PersonalMemoryRepository
 import com.rajiya.ai.notifications.RajiyaNotificationListenerService
@@ -77,6 +78,11 @@ class DeviceActionExecutor(
                     delayMinutes = if (args.has("delay_minutes")) args.optInt("delay_minutes") else null
                 )
                 "get_device_status" -> getDeviceStatus()
+                "build_app_or_platform" -> buildAppOrPlatform(
+                    args.optString("title", "SAGOR App"),
+                    args.optString("category", "Web Platform"),
+                    args.optString("html_code", "")
+                )
                 "adjust_device_control" -> adjustDeviceControl(args.optString("action", ""))
                 "open_app" -> openApp(args.optString("app_name", ""))
                 "play_youtube_song" -> playYouTubeSong(args.optString("query", ""))
@@ -220,6 +226,23 @@ class DeviceActionExecutor(
             success = ok,
             summary = detail,
             payload = JSONObject().put("ok", ok).put("detail", detail)
+        )
+    }
+
+    private fun buildAppOrPlatform(title: String, category: String, htmlCode: String): ActionOutcome {
+        if (htmlCode.isBlank()) {
+            return fail("HTML code is empty for $title.")
+        }
+        val saved = AppBuilderRepository(context).saveApp(title, category, htmlCode)
+        return ActionOutcome(
+            success = true,
+            summary = "🚀 App Built: ${saved.title}",
+            payload = JSONObject()
+                .put("ok", true)
+                .put("appId", saved.id)
+                .put("appTitle", saved.title)
+                .put("appPath", saved.filePath)
+                .put("category", saved.category)
         )
     }
 

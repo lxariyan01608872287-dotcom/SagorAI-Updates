@@ -110,6 +110,7 @@ fun ChatScreen(
     onClearChat: () -> Unit,
     onConsumeSharedUri: () -> Unit = {},
     onOpenSettings: () -> Unit,
+    onOpenAppPreview: (String, String) -> Unit = { _, _ -> },
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -401,6 +402,7 @@ fun ChatScreen(
                         onRetry = {
                             msg.failedPrompt?.let { onRetryMessage(msg.id, it) }
                         },
+                        onOpenAppPreview = onOpenAppPreview,
                         onOpenUrl = { url ->
                             runCatching {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -751,6 +753,7 @@ private fun ChatBubble(
     onCopyCode: (String) -> Unit,
     onToggleSpeak: () -> Unit,
     onRetry: () -> Unit,
+    onOpenAppPreview: (String, String) -> Unit,
     onOpenUrl: (String) -> Unit
 ) {
     Row(
@@ -866,6 +869,47 @@ private fun ChatBubble(
                     color = if (message.isUser) VoidBlack else Color(0xFFFFB4B4),
                     fontWeight = if (message.isUser) FontWeight.Medium else FontWeight.Normal
                 )
+            }
+
+            if (!message.appHtmlPath.isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFF0A2436),
+                    border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(ArcCyan, EmeraldReady))),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .premierGlow(ArcCyan, cornerRadius = 12.dp)
+                        .clickable {
+                            onOpenAppPreview(message.appHtmlPath, message.appTitle ?: "SAGOR App")
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "🚀 ${message.appTitle ?: "App / Platform Ready"}",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ArcCyan
+                            )
+                            Text(
+                                text = "Tap to launch live interactive preview",
+                                fontSize = 11.sp,
+                                color = EmeraldReady
+                            )
+                        }
+                        Text(
+                            text = "▶ Open",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = EmeraldReady
+                        )
+                    }
+                }
             }
 
             if (message.sources.isNotEmpty()) {

@@ -19,6 +19,8 @@ data class ChatMessage(
     val failedPrompt: String? = null,
     val imagePath: String? = null,
     val videoPath: String? = null,
+    val appHtmlPath: String? = null,
+    val appTitle: String? = null,
     val sources: List<WebSource> = emptyList()
 )
 
@@ -62,6 +64,8 @@ class ChatHistoryRepository(private val context: Context) {
                         failedPrompt = obj.optString("failedPrompt").ifBlank { null },
                         imagePath = obj.optString("imagePath").ifBlank { null },
                         videoPath = obj.optString("videoPath").ifBlank { null },
+                        appHtmlPath = obj.optString("appHtmlPath").ifBlank { null },
+                        appTitle = obj.optString("appTitle").ifBlank { null },
                         sources = sourcesList
                     )
                 )
@@ -94,6 +98,8 @@ class ChatHistoryRepository(private val context: Context) {
                         put("failedPrompt", msg.failedPrompt ?: "")
                         put("imagePath", msg.imagePath ?: "")
                         put("videoPath", msg.videoPath ?: "")
+                        put("appHtmlPath", msg.appHtmlPath ?: "")
+                        put("appTitle", msg.appTitle ?: "")
                         put("sources", sourcesArr)
                     }
                 )

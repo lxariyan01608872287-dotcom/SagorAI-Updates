@@ -80,6 +80,7 @@ fun HomeScreen(
     onOpenChat: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenMemory: () -> Unit,
+    onOpenAppStudio: () -> Unit = {},
     onOpenAbout: () -> Unit,
     onDismissUpdate: () -> Unit = {}
 ) {
@@ -228,6 +229,23 @@ fun HomeScreen(
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                     )
                 }
+            }
+            Spacer(Modifier.height(10.dp))
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = Color(0xFF0A2436),
+                border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(ArcCyan, EmeraldReady))),
+                modifier = Modifier
+                    .premierGlow(ArcCyan, cornerRadius = 50.dp)
+                    .clickable(onClick = onOpenAppStudio)
+            ) {
+                Text(
+                    text = "🚀 APP & PLATFORM STUDIO (${uiState.builtApps.size})",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = ArcCyan,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
             Spacer(Modifier.weight(1f))
 

@@ -27,6 +27,7 @@ import androidx.navigation.compose.rememberNavController
 import com.rajiya.ai.MainActivity
 import com.rajiya.ai.state.RajiyaViewModel
 import com.rajiya.ai.ui.screens.AboutScreen
+import com.rajiya.ai.ui.screens.AppBuilderScreen
 import com.rajiya.ai.ui.screens.ChatScreen
 import com.rajiya.ai.ui.screens.HomeScreen
 import com.rajiya.ai.ui.screens.LicenseLockScreen
@@ -42,7 +43,8 @@ enum class RajiyaRoute(val path: String) {
     VOICE_ASSISTANT("voice_assistant"),
     MEMORY("memory"),
     SETTINGS("settings"),
-    ABOUT("about")
+    ABOUT("about"),
+    APP_STUDIO("app_studio")
 }
 
 private fun NavHostController.navigateSingle(route: RajiyaRoute) {
@@ -98,6 +100,7 @@ fun RajiyaNavGraph(
                         navController.navigateSingle(RajiyaRoute.SETTINGS)
                     },
                     onOpenMemory = { navController.navigateSingle(RajiyaRoute.MEMORY) },
+                    onOpenAppStudio = { navController.navigateSingle(RajiyaRoute.APP_STUDIO) },
                     onOpenAbout = { navController.navigateSingle(RajiyaRoute.ABOUT) },
                     onDismissUpdate = vm::dismissUpdateDialog
                 )
@@ -133,6 +136,10 @@ fun RajiyaNavGraph(
                     onOpenSettings = {
                         vm.clearSettingsMessages()
                         navController.navigateSingle(RajiyaRoute.SETTINGS)
+                    },
+                    onOpenAppPreview = { path, title ->
+                        vm.openAppPreviewByPath(path, title)
+                        navController.navigateSingle(RajiyaRoute.APP_STUDIO)
                     },
                     onBack = onBack
                 )
@@ -171,6 +178,16 @@ fun RajiyaNavGraph(
             }
             composable(RajiyaRoute.ABOUT.path) {
                 AboutScreen(onBack = onBack)
+            }
+            composable(RajiyaRoute.APP_STUDIO.path) {
+                AppBuilderScreen(
+                    uiState = uiState,
+                    onBuildApp = vm::buildAppOrPlatform,
+                    onOpenPreview = vm::openAppPreview,
+                    onClosePreview = vm::closeAppPreview,
+                    onDeleteApp = vm::deleteBuiltApp,
+                    onBack = onBack
+                )
             }
         }
 
