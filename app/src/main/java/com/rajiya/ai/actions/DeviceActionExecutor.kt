@@ -231,7 +231,11 @@ class DeviceActionExecutor(
 
     private fun buildAppOrPlatform(title: String, category: String, htmlCode: String): ActionOutcome {
         if (htmlCode.isBlank()) {
-            return fail("HTML code is empty for $title.")
+            return ActionOutcome(
+                false,
+                "HTML code is empty for $title.",
+                JSONObject().put("ok", false).put("error", "HTML code is empty for $title.")
+            )
         }
         val saved = AppBuilderRepository(context).saveApp(title, category, htmlCode)
         return ActionOutcome(
