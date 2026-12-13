@@ -719,7 +719,7 @@ object GeminiChatService {
     ): Result<Triple<String, String, String>> = withContext(Dispatchers.IO) {
         val trimmedKey = apiKey.trim()
         if (trimmedKey.isEmpty()) return@withContext Result.failure(Exception("API key required"))
-        val sys = "You are an expert full-stack web app & platform architect. Return ONLY a JSON object with keys: title, category, html_code. html_code must be a complete, self-contained, mobile-responsive HTML5 document with modern dark/vibrant CSS and working interactive JavaScript (no external dependencies). Do not wrap in markdown."
+        val sys = "You are an expert full-stack web app, Play Store, and platform architect. Return ONLY a JSON object with keys: title, category, html_code. html_code must be a complete, self-contained, mobile-responsive HTML5 document with modern dark/vibrant CSS and working interactive JavaScript (no external dependencies). If the user asks for a Play Store or App Store where the owner uploads APKs and the public downloads them, build a full Play Store UI with Public Catalog (fetching store_apps.json from GitHub repo lxariyan01608872287-dotcom/SagorStore or configurable repo), search & category filters, Download APK buttons, AND an Owner Upload panel (Master Key + GitHub Token + .apk file upload to GitHub Releases + store_apps.json updater). Do not wrap in markdown."
         val contents = JSONArray().put(
             JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))
         )
@@ -756,6 +756,7 @@ object GeminiChatService {
             "dial", "call ", "কল দাও", "কল করো", "ফোন দাও",
             "sms", "whatsapp", "হোয়াটসঅ্যাপ", "মেসেজ",
             "open ", "launch ", "খোলো", "ওপেন করো", "ওপেন", "খোল", "চালু করো", "টিকটক", "ইউটিউব", "ফেসবুক", "ইনস্টাগ্রাম", "টেলিগ্রাম", "মেসেঞ্জার", "ইমু", "termux", "টার্মাক্স", "বিল্ড", "build", "apk", "অ্যাপ বানা", "অ্যাপ তৈরি", "অ্যাপ্স", "app build", "compile", "কম্পাইল", "টার্মিনালে", "terminal",
+            "প্লে স্টোর", "play store", "app store", "অ্যাপ স্টোর", "প্ল্যাটফর্ম", "platform", "ওয়েবসাইট", "website", "web app", "এপিকে", "বানাও", "বানিয়ে দাও", "তৈরি কর",
             "home screen", "go home", "exit app", "close app", "go back", "recent apps",
             "হোম স্ক্রিন", "হোমস্ক্রিন", "হোমে যা", "বের হ", "বাহির হ", "বের হয়ে", "বাহির হয়ে", "ব্যাক", "পেছনে যা", "অ্যাপ বন্ধ",
             "মনে রাখ", "মনে রেখো", "remember", "my name", "আমার নাম",

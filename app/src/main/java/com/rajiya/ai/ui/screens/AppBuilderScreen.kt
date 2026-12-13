@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.rajiya.ai.data.AppBuilderRepository
+import com.rajiya.ai.data.GitHubApkBuilderService
 import com.rajiya.ai.data.BuiltAppItem
 import com.rajiya.ai.state.RajiyaUiState
 import com.rajiya.ai.ui.components.JarvisBackdrop
@@ -205,6 +206,7 @@ fun AppBuilderScreen(
                         isBuilding = uiState.isBuildingApk,
                         status = uiState.apkBuildStatus,
                         readyApkPath = uiState.readyApkPath,
+                        readyApkTitle = uiState.readyApkTitle,
                         onInstallReadyApk = onInstallReadyApk,
                         onClear = onClearApkStatus
                     )
@@ -402,6 +404,7 @@ fun AppBuilderScreen(
                         isBuilding = uiState.isBuildingApk,
                         status = uiState.apkBuildStatus,
                         readyApkPath = uiState.readyApkPath,
+                        readyApkTitle = uiState.readyApkTitle,
                         onInstallReadyApk = onInstallReadyApk,
                         onClear = onClearApkStatus
                     )
@@ -445,6 +448,7 @@ fun AppBuilderScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             listOf(
+                                "🏪 Play Store (App Store)" to "Build a Play Store-style Public App Store (SAGOR STORE) where the public can search, filter, and download APKs from GitHub store_apps.json, and the Owner can unlock with Master Key SAGOR-OWNER-2026 + GitHub Token to upload real .apk files to GitHub Releases.",
                                 "🛒 E-Commerce Shop" to "Build a modern dark-themed E-Commerce shopping platform with product cards, add to cart, quantity controls, and checkout summary.",
                                 "📊 Business Dashboard" to "Build an interactive SaaS business analytics dashboard platform with KPI cards, revenue chart, recent orders table, and dark mode UI.",
                                 "🎓 Learning Portal" to "Build an interactive online course & quiz learning platform with lesson modules, progress tracker, and instant quiz scoring.",
@@ -604,9 +608,11 @@ private fun ApkStatusBanner(
     isBuilding: Boolean,
     status: String,
     readyApkPath: String,
+    readyApkTitle: String,
     onInstallReadyApk: (String) -> Unit,
     onClear: () -> Unit
 ) {
+    val context = LocalContext.current
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = Color(0xFF0A1D2B),
@@ -644,18 +650,52 @@ private fun ApkStatusBanner(
                 }
             }
             if (readyApkPath.isNotBlank()) {
-                Button(
-                    onClick = { onInstallReadyApk(readyApkPath) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .premierGlow(EmeraldReady, cornerRadius = 10.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = EmeraldReady,
-                        contentColor = VoidBlack
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("📲 Install APK Now", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                    Button(
+                        onClick = { onInstallReadyApk(readyApkPath) },
+                        modifier = Modifier
+                            .weight(1.2f)
+                            .premierGlow(EmeraldReady, cornerRadius = 10.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = EmeraldReady,
+                            contentColor = VoidBlack
+                        )
+                    ) {
+                        Text("📲 Install APK", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val (_, msg) = GitHubApkBuilderService.exportApkToDownloads(
+                                context,
+                                readyApkTitle.ifBlank { "SagorApp" },
+                                File(readyApkPath)
+                            )
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, ArcCyan)
+                    ) {
+                        Text("⬇ Save", color = ArcCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            GitHubApkBuilderService.shareApk(
+                                context,
+                                readyApkTitle.ifBlank { "SagorApp" },
+                                File(readyApkPath)
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, AmberAlert)
+                    ) {
+                        Text("↗ Share", color = AmberAlert, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                 }
             }
         }

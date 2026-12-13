@@ -112,6 +112,7 @@ data class RajiyaUiState(
     val isBuildingApk: Boolean = false,
     val apkBuildStatus: String = "",
     val readyApkPath: String = "",
+    val readyApkTitle: String = "",
     val ownerGithubTokenSaved: Boolean = false,
     val ownerLicenses: List<LicenseEntry> = emptyList(),
     val isOwnerLicensesLoading: Boolean = false,
@@ -1239,11 +1240,13 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 }
             )
             res.onSuccess { apkFile ->
+                val (_, dlMsg) = GitHubApkBuilderService.exportApkToDownloads(getApplication(), item.title, apkFile)
                 _uiState.update {
                     it.copy(
                         isBuildingApk = false,
-                        apkBuildStatus = "✅ APK তৈরি সম্পন্ন! ইনস্টলার ওপেন হচ্ছে...",
-                        readyApkPath = apkFile.absolutePath
+                        apkBuildStatus = "✅ APK তৈরি সম্পন্ন! ($dlMsg)",
+                        readyApkPath = apkFile.absolutePath,
+                        readyApkTitle = item.title
                     )
                 }
                 GitHubApkBuilderService.installApk(getApplication(), apkFile)

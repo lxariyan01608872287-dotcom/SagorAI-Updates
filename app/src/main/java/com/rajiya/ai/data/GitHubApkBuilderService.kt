@@ -1,6 +1,10 @@
 package com.rajiya.ai.data
 
+import android.content.ContentValues
 import android.content.Context
+import android.os.Environment
+import android.provider.MediaStore
+import java.io.FileOutputStream
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -259,5 +263,54 @@ object GitHubApkBuilderService {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(installIntent)
+    }
+
+    fun exportApkToDownloads(context: Context, appTitle: String, apkFile: File): Pair<Boolean, String> {
+        if (!apkFile.exists()) return false to "APK ফাইল পাওয়া যায়নি।"
+        val cleanName = appTitle.replace(Regex("[^a-zA-Z0-9_-]+"), "_").trim('_').ifBlank { "SagorApp" }
+        val fileName = "${cleanName}_${System.currentTimeMillis() / 1000}.apk"
+        return try {
+            val bytes = apkFile.readBytes()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                }
+                val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: return false to "Downloads-এ ফাইল তৈরি করা যায়নি।"
+                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                true to "Downloads/$fileName সেভ হয়েছে!"
+            } else {
+                val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                dir.mkdirs()
+                FileOutputStream(File(dir, fileName)).use { it.write(bytes) }
+                true to "Downloads/$fileName সেভ হয়েছে!"
+            }
+        } catch (e: Exception) {
+            false to (e.localizedMessage ?: "APK সেভ ব্যর্থ হয়েছে।")
+        }
+    }
+
+    fun shareApk(context: Context, appTitle: String, apkFile: File) {
+        if (!apkFile.exists()) {
+            Toast.makeText(context, "APK ফাইল পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/vnd.android.package-archive"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "$appTitle.apk")
+                putExtra(Intent.EXTRA_TEXT, "$appTitle — Built with SAGOR AI")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(
+                Intent.createChooser(intent, "Share APK").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e: Exception) {
+            Toast.makeText(context, e.localizedMessage ?: "Share failed", Toast.LENGTH_SHORT).show()
+        }
     }
 }
