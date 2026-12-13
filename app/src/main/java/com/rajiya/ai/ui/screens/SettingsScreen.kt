@@ -324,7 +324,7 @@ fun SettingsScreen(
                             color = HudBorder
                         )
                         Text(
-                            text = "VER: 2.3.0",
+                            text = "VER: 2.3.1",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = InkSecondary,
@@ -946,10 +946,16 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .premierGlow(if (orbActive) Color(0xFFFF6E6E) else ArcCyan, cornerRadius = 12.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(
+                                1.3.dp,
+                                Brush.horizontalGradient(
+                                    if (orbActive) listOf(Color(0xFFFF6E6E), AmberAlert) else listOf(ArcCyan, ReactorBlue)
+                                )
+                            ),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (orbActive) Color(0xFFFF6E6E) else ArcCyan,
-                                contentColor = VoidBlack
+                                containerColor = if (orbActive) Color(0xFF2D1218) else Color(0xFF0A2436),
+                                contentColor = if (orbActive) Color(0xFFFF8A8A) else ArcCyan
                             )
                         ) {
                             Text(
@@ -1009,8 +1015,8 @@ fun SettingsScreen(
                                 )
                             ),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (uiState.isWakeWordEnabled) EmeraldReady else ArcCyan,
-                                contentColor = VoidBlack
+                                containerColor = if (uiState.isWakeWordEnabled) Color(0xFF092A22) else Color(0xFF0A2436),
+                                contentColor = if (uiState.isWakeWordEnabled) EmeraldReady else ArcCyan
                             )
                         ) {
                             Text(
@@ -1061,10 +1067,16 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .premierGlow(if (accessibilityEnabled) EmeraldReady else ArcCyan, cornerRadius = 12.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(
+                                1.3.dp,
+                                Brush.horizontalGradient(
+                                    if (accessibilityEnabled) listOf(EmeraldReady, ArcCyan) else listOf(ArcCyan, ReactorBlue)
+                                )
+                            ),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (accessibilityEnabled) EmeraldReady else ArcCyan,
-                                contentColor = VoidBlack
+                                containerColor = if (accessibilityEnabled) Color(0xFF092A22) else Color(0xFF0A2436),
+                                contentColor = if (accessibilityEnabled) EmeraldReady else ArcCyan
                             )
                         ) {
                             Text(
