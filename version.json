@@ -1,6 +1,6 @@
 {
-  "versionCode": 61,
-  "versionName": "2.6.1",
+  "versionCode": 63,
+  "versionName": "2.6.3",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
   "notes": "v2.6.1: Fixed fake example.com links, added strict URL honesty rules, and upgraded custom APK WebView with real .apk file picker & DownloadManager support"
 }

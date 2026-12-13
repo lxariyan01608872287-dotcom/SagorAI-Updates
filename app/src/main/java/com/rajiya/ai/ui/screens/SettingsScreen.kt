@@ -160,14 +160,15 @@ fun SettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Enter Master Key (SAGOR-OWNER-2026) to unlock Owner License Manager:",
+                        "Enter Owner Master Key to unlock Owner License Manager:",
                         fontSize = 12.sp,
                         color = InkSecondary
                     )
                     OutlinedTextField(
                         value = ownerKeyDraft,
                         onValueChange = { ownerKeyDraft = it },
-                        placeholder = { Text("SAGOR-OWNER-2026", fontSize = 12.sp, color = InkSecondary) },
+                        placeholder = { Text("Enter Master Key...", fontSize = 12.sp, color = InkSecondary) },
+                        visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = ArcCyan,
@@ -324,7 +325,7 @@ fun SettingsScreen(
                             color = HudBorder
                         )
                         Text(
-                            text = "VER: 2.6.0",
+                            text = "VER: 2.6.3",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = InkSecondary,

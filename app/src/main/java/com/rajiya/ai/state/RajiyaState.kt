@@ -98,8 +98,8 @@ data class RajiyaUiState(
     val isAppLocked: Boolean = false,
     val isLicenseChecking: Boolean = false,
     val licenseError: String = "",
-    val remainingTrialMinutes: Int = 10,
-    val remainingTrialSeconds: Long = 600L,
+    val remainingTrialMinutes: Int = 20,
+    val remainingTrialSeconds: Long = 1200L,
     val isLicensed: Boolean = false,
     val isScreenShareEnabled: Boolean = false,
     val isTranslatorMode: Boolean = false,
@@ -123,7 +123,7 @@ data class RajiyaUiState(
         detailText = "Remaining: 10:00",
         isLicensed = false,
         isMaster = false,
-        remainingTrialSeconds = 600L
+        remainingTrialSeconds = 1200L
     )
 )
 
@@ -201,15 +201,20 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         viewModelScope.launch(Dispatchers.IO) {
-            val stillValid = licenseManager.revalidateSavedLicense()
-            if (!stillValid) {
-                stopLiveSession()
-                _uiState.update {
-                    it.copy(
-                        isAppLocked = true,
-                        licenseError = "আপনার লাইসেন্স কী-টি বন্ধ করা হয়েছে। নতুন কী দিন।"
-                    )
+            while (true) {
+                val stillValid = licenseManager.revalidateSavedLicense()
+                if (!stillValid) {
+                    stopLiveSession()
+                    _uiState.update {
+                        it.copy(
+                            isAppLocked = true,
+                            isLicensed = false,
+                            licenseStatus = licenseManager.getLicenseStatusInfo(),
+                            licenseError = "আপনার লাইসেন্স কী-টি বন্ধ করা হয়েছে। নতুন কী দিন।"
+                        )
+                    }
                 }
+                kotlinx.coroutines.delay(30_000L)
             }
         }
         viewModelScope.launch {
@@ -224,6 +229,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         isAppLocked = snap.isLocked,
                         isLicensed = snap.isLicensed,
+                        licenseStatus = lInfo,
                         remainingTrialSeconds = snap.remainingTrialSeconds,
                         remainingTrialMinutes = ((snap.remainingTrialSeconds + 59L) / 60L).toInt()
                     )

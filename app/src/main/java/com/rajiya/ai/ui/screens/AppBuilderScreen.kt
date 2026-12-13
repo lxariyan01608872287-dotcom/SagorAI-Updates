@@ -448,7 +448,7 @@ fun AppBuilderScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             listOf(
-                                "🏪 Play Store (App Store)" to "Build a Play Store-style Public App Store (SAGOR STORE) where the public can search, filter, and download APKs from GitHub store_apps.json, and the Owner can unlock with Master Key SAGOR-OWNER-2026 + GitHub Token to upload real .apk files to GitHub Releases.",
+                                "🏪 Play Store (App Store)" to "Build a Play Store-style Public App Store (SAGOR STORE) where the public can search, filter, and download APKs from GitHub store_apps.json, and the Owner can unlock with an Owner Master Key + GitHub Token to upload real .apk files to GitHub Releases.",
                                 "🛒 E-Commerce Shop" to "Build a modern dark-themed E-Commerce shopping platform with product cards, add to cart, quantity controls, and checkout summary.",
                                 "📊 Business Dashboard" to "Build an interactive SaaS business analytics dashboard platform with KPI cards, revenue chart, recent orders table, and dark mode UI.",
                                 "🎓 Learning Portal" to "Build an interactive online course & quiz learning platform with lesson modules, progress tracker, and instant quiz scoring.",

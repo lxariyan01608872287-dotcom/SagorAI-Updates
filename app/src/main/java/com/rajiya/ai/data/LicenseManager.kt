@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
@@ -260,7 +261,7 @@ class LicenseManager(context: Context) {
     fun getLicenseStatusInfo(): LicenseStatusInfo {
         val snap = getSnapshot()
         val saved = getSavedLicenseKey()
-        val isMaster = saved.equals(MASTER_LICENSE_KEY, ignoreCase = true)
+        val isMaster = isMasterKey(saved)
         val masked = if (saved.length > 8) {
             saved.take(6) + "••••" + saved.takeLast(4)
         } else if (saved.isNotBlank()) {
@@ -288,7 +289,7 @@ class LicenseManager(context: Context) {
             snap.isLocked -> LicenseStatusInfo(
                 statusLabel = "TRIAL EXPIRED",
                 maskedKey = "LOCKED",
-                detailText = "10-minute free trial ended",
+                detailText = "20-minute free trial ended",
                 isLicensed = false,
                 isMaster = false,
                 remainingTrialSeconds = 0L
@@ -312,7 +313,7 @@ class LicenseManager(context: Context) {
         val savedKey = getSavedLicenseKey()
         if (savedKey.isNotBlank()) {
             val exp = prefs.getLong(KEY_SAVED_LICENSE_EXPIRES, 0L)
-            if (!savedKey.equals(MASTER_LICENSE_KEY, ignoreCase = true) && exp > 0L && System.currentTimeMillis() > exp) {
+            if (!isMasterKey(savedKey) && exp > 0L && System.currentTimeMillis() > exp) {
                 clearSavedLicense()
                 prefs.edit().putBoolean(KEY_TRIAL_EXPIRED, true).apply()
                 return LicenseSnapshot(isLocked = true, isLicensed = false, remainingTrialSeconds = 0L)
@@ -358,7 +359,7 @@ class LicenseManager(context: Context) {
             return@withContext LicenseCheckResult.Invalid("Please enter a valid License Key.")
         }
 
-        if (candidate == MASTER_LICENSE_KEY) {
+        if (isMasterKey(candidate)) {
             prefs.edit().putString(KEY_SAVED_LICENSE, candidate).apply()
             return@withContext LicenseCheckResult.Valid(candidate, isMaster = true)
         }
@@ -392,7 +393,7 @@ class LicenseManager(context: Context) {
      */
     suspend fun revalidateSavedLicense(): Boolean = withContext(Dispatchers.IO) {
         val saved = getSavedLicenseKey().uppercase()
-        if (saved.isBlank() || saved == MASTER_LICENSE_KEY) return@withContext true
+        if (saved.isBlank() || isMasterKey(saved)) return@withContext true
 
         when (val fetch = fetchRemoteLicenseKeys()) {
             is RemoteFetch.Success -> {
@@ -456,13 +457,21 @@ class LicenseManager(context: Context) {
     }
 
     companion object {
-        const val TRIAL_DURATION_MS = 10L * 60L * 1000L // 10 minutes
+        const val TRIAL_DURATION_MS = 20L * 60L * 1000L // 20 minutes
         private const val KEY_TRIAL_START_MS = "trial_start_ms"
         private const val KEY_TRIAL_EXPIRED = "trial_expired_forever"
         private const val KEY_SAVED_LICENSE = "saved_license_key"
         private const val KEY_SAVED_LICENSE_EXPIRES = "saved_license_expires"
         private const val KEY_OWNER_GH_TOKEN = "owner_gh_token"
-        private const val MASTER_LICENSE_KEY = "SAGOR-OWNER-2026"
+        private const val MASTER_KEY_SHA256 = "dddc2961b688cc038dfd97e6aeb4c90519f90b1cf43d31ee57aa4831edb13c7a"
+
+        private fun isMasterKey(raw: String): Boolean {
+            val clean = raw.trim().uppercase()
+            if (clean.isEmpty()) return false
+            val digest = MessageDigest.getInstance("SHA-256").digest(clean.toByteArray(Charsets.UTF_8))
+            val hex = digest.joinToString("") { "%02x".format(it) }
+            return hex == MASTER_KEY_SHA256
+        }
         private const val GITHUB_CONTENTS_API_URL =
             "https://api.github.com/repos/lxariyan01608872287-dotcom/SagorAI-Updates/contents/licenses.json"
         private const val LICENSES_JSON_URL =
