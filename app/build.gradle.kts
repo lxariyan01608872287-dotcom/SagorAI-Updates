@@ -11,8 +11,8 @@ android {
         applicationId = "com.rajiya.ai"
         minSdk = 26
         targetSdk = 34
-        versionCode = 60
-        versionName = "2.6.0"
+        versionCode = 61
+        versionName = "2.6.1"
     }
 
     buildTypes {

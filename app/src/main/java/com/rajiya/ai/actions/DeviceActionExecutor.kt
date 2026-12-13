@@ -1157,7 +1157,7 @@ class DeviceActionExecutor(
                         properties = JSONObject()
                             .put("title", JSONObject().put("type", "STRING").put("description", "Short title of the app or platform"))
                             .put("category", JSONObject().put("type", "STRING").put("description", "Category such as Web App, E-Commerce Platform, Dashboard, Portal, or Game"))
-                            .put("html_code", JSONObject().put("type", "STRING").put("description", "Complete self-contained HTML5 document including inline <style> and <script>.")),
+                            .put("html_code", JSONObject().put("type", "STRING").put("description", "Complete self-contained HTML5 document including inline <style> and <script>. NEVER use fake/placeholder URLs like example.com or dummy .apk links.")),
                         required = listOf("title", "html_code")
                     )
                 )
