@@ -8,7 +8,7 @@
     },
     {
       "key": "SAGOR-VIP-1001",
-      "active": true,
+      "active": false,
       "note": "Demo VIP Key 2",
       "expiresAt": 0
     }
