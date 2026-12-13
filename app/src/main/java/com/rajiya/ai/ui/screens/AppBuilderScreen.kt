@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -61,6 +62,7 @@ import com.rajiya.ai.data.BuiltAppItem
 import com.rajiya.ai.state.RajiyaUiState
 import com.rajiya.ai.ui.components.JarvisBackdrop
 import com.rajiya.ai.ui.components.premierGlow
+import com.rajiya.ai.ui.theme.AmberAlert
 import com.rajiya.ai.ui.theme.ArcCyan
 import com.rajiya.ai.ui.theme.EmeraldReady
 import com.rajiya.ai.ui.theme.HudBorder
@@ -76,6 +78,10 @@ import java.io.File
 fun AppBuilderScreen(
     uiState: RajiyaUiState,
     onBuildApp: (String) -> Unit,
+    onBuildApk: (BuiltAppItem) -> Unit,
+    onInstallReadyApk: (String) -> Unit,
+    onClearApkStatus: () -> Unit,
+    onSaveGithubToken: (String) -> Unit,
     onOpenPreview: (BuiltAppItem) -> Unit,
     onClosePreview: () -> Unit,
     onDeleteApp: (String) -> Unit,
@@ -84,6 +90,7 @@ fun AppBuilderScreen(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var promptDraft by remember { mutableStateOf("") }
+    var ghTokenDraft by remember { mutableStateOf("") }
     var showCodeView by remember { mutableStateOf(false) }
 
     val previewItem = uiState.activePreviewApp
@@ -124,7 +131,7 @@ fun AppBuilderScreen(
                                 maxLines = 1
                             )
                             Text(
-                                text = "${previewItem.category} • Live Interactive Preview",
+                                text = "${previewItem.category} • Live Preview",
                                 fontSize = 10.sp,
                                 color = EmeraldReady
                             )
@@ -132,6 +139,24 @@ fun AppBuilderScreen(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xFF1A1405),
+                            border = BorderStroke(1.dp, AmberAlert),
+                            modifier = Modifier
+                                .premierGlow(AmberAlert, cornerRadius = 50.dp, enabled = !uiState.isBuildingApk)
+                                .clickable(enabled = !uiState.isBuildingApk) {
+                                    onBuildApk(previewItem)
+                                }
+                        ) {
+                            Text(
+                                text = if (uiState.isBuildingApk) "⏳ APK..." else "📦 APK",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AmberAlert,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = HudSurface,
@@ -171,25 +196,18 @@ fun AppBuilderScreen(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = Color(0xFF0A2436),
-                            border = BorderStroke(1.dp, ArcCyan),
-                            modifier = Modifier
-                                .premierGlow(ArcCyan, cornerRadius = 50.dp)
-                                .clickable {
-                                    AppBuilderRepository.shareHtml(context, previewItem.title, previewItem.filePath)
-                                }
-                        ) {
-                            Text(
-                                text = "↗ Share",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = ArcCyan,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
                     }
+                }
+
+                if (uiState.apkBuildStatus.isNotBlank() || uiState.isBuildingApk) {
+                    Spacer(Modifier.height(6.dp))
+                    ApkStatusBanner(
+                        isBuilding = uiState.isBuildingApk,
+                        status = uiState.apkBuildStatus,
+                        readyApkPath = uiState.readyApkPath,
+                        onInstallReadyApk = onInstallReadyApk,
+                        onClear = onClearApkStatus
+                    )
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -214,22 +232,40 @@ fun AppBuilderScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("HTML / CSS / JS Source", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ArcCyan)
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = ArcCyan.copy(alpha = 0.16f),
-                                    border = BorderStroke(1.dp, ArcCyan),
-                                    modifier = Modifier.clickable {
-                                        clipboard.setText(AnnotatedString(htmlSource))
-                                        Toast.makeText(context, "Code copied!", Toast.LENGTH_SHORT).show()
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = ArcCyan.copy(alpha = 0.16f),
+                                        border = BorderStroke(1.dp, ArcCyan),
+                                        modifier = Modifier.clickable {
+                                            AppBuilderRepository.shareHtml(context, previewItem.title, previewItem.filePath)
+                                        }
+                                    ) {
+                                        Text(
+                                            text = "↗ Share",
+                                            fontSize = 11.sp,
+                                            color = ArcCyan,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
                                     }
-                                ) {
-                                    Text(
-                                        text = "Copy Code",
-                                        fontSize = 11.sp,
-                                        color = ArcCyan,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = ArcCyan.copy(alpha = 0.16f),
+                                        border = BorderStroke(1.dp, ArcCyan),
+                                        modifier = Modifier.clickable {
+                                            clipboard.setText(AnnotatedString(htmlSource))
+                                            Toast.makeText(context, "Code copied!", Toast.LENGTH_SHORT).show()
+                                        }
+                                    ) {
+                                        Text(
+                                            text = "Copy",
+                                            fontSize = 11.sp,
+                                            color = ArcCyan,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
+                                    }
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
@@ -271,222 +307,287 @@ fun AppBuilderScreen(
                 }
             }
         } else {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = ArcCyan)
-                }
-                Column {
-                    Text(
-                        text = "APP & PLATFORM STUDIO",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.2.sp,
-                        color = ArcCyan
-                    )
-                    Text(
-                        text = "Build Web Apps, Portals, Dashboards & Platforms",
-                        fontSize = 11.sp,
-                        color = InkSecondary
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = HudSurface.copy(alpha = 0.90f),
-                border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.5f))
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
-                        value = promptDraft,
-                        onValueChange = { promptDraft = it },
-                        placeholder = {
-                            Text(
-                                "যেমন: একটি ই-কমার্স শপ বা স্টুডেন্ট পোর্টাল প্লাটফর্ম বানাও...",
-                                fontSize = 12.sp,
-                                color = InkSecondary
-                            )
-                        },
-                        maxLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = ArcCyan,
-                            unfocusedBorderColor = HudBorder,
-                            focusedTextColor = InkPrimary,
-                            unfocusedTextColor = InkPrimary
-                        )
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            "🛒 E-Commerce Shop" to "Build a modern dark-themed E-Commerce shopping platform with product cards, add to cart, quantity controls, and checkout summary.",
-                            "📊 Business Dashboard" to "Build an interactive SaaS business analytics dashboard platform with KPI cards, revenue chart, recent orders table, and dark mode UI.",
-                            "🎓 Learning Portal" to "Build an interactive online course & quiz learning platform with lesson modules, progress tracker, and instant quiz scoring.",
-                            "💼 Portfolio Site" to "Build a sleek modern personal portfolio and agency landing page platform with services, project showcase, and contact form.",
-                            "🎮 Arcade Game" to "Build a fun, touch-friendly neon Space Shooter / Brick Breaker mini game app with score counter and restart button."
-                        ).forEach { (label, tplPrompt) ->
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = VoidBlack.copy(alpha = 0.7f),
-                                border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.55f)),
-                                modifier = Modifier
-                                    .premierGlow(ArcCyan, cornerRadius = 50.dp)
-                                    .clickable(enabled = !uiState.isBuildingApp) {
-                                        onBuildApp(tplPrompt)
-                                    }
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = ArcCyan,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = ArcCyan)
                     }
+                    Column {
+                        Text(
+                            text = "APP & APK STUDIO",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.2.sp,
+                            color = ArcCyan
+                        )
+                        Text(
+                            text = "Build Apps, Platforms & Installable .APK Files",
+                            fontSize = 11.sp,
+                            color = InkSecondary
+                        )
+                    }
+                }
 
-                    Button(
-                        onClick = {
-                            if (promptDraft.isNotBlank()) {
-                                val p = promptDraft
-                                promptDraft = ""
-                                onBuildApp(p)
-                            }
-                        },
-                        enabled = !uiState.isBuildingApp && promptDraft.isNotBlank(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .premierGlow(ArcCyan, cornerRadius = 14.dp, enabled = !uiState.isBuildingApp && promptDraft.isNotBlank()),
+                Spacer(Modifier.height(8.dp))
+
+                if (!uiState.ownerGithubTokenSaved) {
+                    Surface(
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.3.dp, Brush.horizontalGradient(listOf(ArcCyan, ReactorBlue))),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF0A2436),
-                            contentColor = ArcCyan
-                        )
+                        color = Color(0xFF1A1405),
+                        border = BorderStroke(1.dp, AmberAlert.copy(alpha = 0.7f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        if (uiState.isBuildingApp) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = ArcCyan)
-                            Spacer(Modifier.size(8.dp))
-                            Text("Building App / Platform...", fontWeight = FontWeight.Bold)
-                        } else {
-                            Text("🚀 Build App / Platform Now", fontWeight = FontWeight.ExtraBold)
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "🔑 সরাসরি .APK বিল্ড ও ইনস্টল চালু করতে GitHub Token একবার সেভ করুন:",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AmberAlert
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = ghTokenDraft,
+                                    onValueChange = { ghTokenDraft = it },
+                                    placeholder = { Text("ghp_...", fontSize = 11.sp, color = InkSecondary) },
+                                    singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = AmberAlert,
+                                        unfocusedBorderColor = HudBorder,
+                                        focusedTextColor = InkPrimary,
+                                        unfocusedTextColor = InkPrimary
+                                    )
+                                )
+                                Button(
+                                    onClick = {
+                                        if (ghTokenDraft.isNotBlank()) {
+                                            onSaveGithubToken(ghTokenDraft)
+                                            ghTokenDraft = ""
+                                        }
+                                    },
+                                    enabled = ghTokenDraft.isNotBlank(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = AmberAlert,
+                                        contentColor = VoidBlack
+                                    )
+                                ) {
+                                    Text("Save", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                if (uiState.apkBuildStatus.isNotBlank() || uiState.isBuildingApk) {
+                    ApkStatusBanner(
+                        isBuilding = uiState.isBuildingApk,
+                        status = uiState.apkBuildStatus,
+                        readyApkPath = uiState.readyApkPath,
+                        onInstallReadyApk = onInstallReadyApk,
+                        onClear = onClearApkStatus
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = HudSurface.copy(alpha = 0.90f),
+                    border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.5f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = promptDraft,
+                            onValueChange = { promptDraft = it },
+                            placeholder = {
+                                Text(
+                                    "যেমন: একটি ই-কমার্স শপ বা স্টুডেন্ট পোর্টাল প্লাটফর্ম বানাও...",
+                                    fontSize = 12.sp,
+                                    color = InkSecondary
+                                )
+                            },
+                            maxLines = 3,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = ArcCyan,
+                                unfocusedBorderColor = HudBorder,
+                                focusedTextColor = InkPrimary,
+                                unfocusedTextColor = InkPrimary
+                            )
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                "🛒 E-Commerce Shop" to "Build a modern dark-themed E-Commerce shopping platform with product cards, add to cart, quantity controls, and checkout summary.",
+                                "📊 Business Dashboard" to "Build an interactive SaaS business analytics dashboard platform with KPI cards, revenue chart, recent orders table, and dark mode UI.",
+                                "🎓 Learning Portal" to "Build an interactive online course & quiz learning platform with lesson modules, progress tracker, and instant quiz scoring.",
+                                "💼 Portfolio Site" to "Build a sleek modern personal portfolio and agency landing page platform with services, project showcase, and contact form.",
+                                "🎮 Arcade Game" to "Build a fun, touch-friendly neon Space Shooter / Brick Breaker mini game app with score counter and restart button."
+                            ).forEach { (label, tplPrompt) ->
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = VoidBlack.copy(alpha = 0.7f),
+                                    border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.55f)),
+                                    modifier = Modifier
+                                        .premierGlow(ArcCyan, cornerRadius = 50.dp)
+                                        .clickable(enabled = !uiState.isBuildingApp) {
+                                            onBuildApp(tplPrompt)
+                                        }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = ArcCyan,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Button(
+                            onClick = {
+                                if (promptDraft.isNotBlank()) {
+                                    val p = promptDraft
+                                    promptDraft = ""
+                                    onBuildApp(p)
+                                }
+                            },
+                            enabled = !uiState.isBuildingApp && promptDraft.isNotBlank(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .premierGlow(ArcCyan, cornerRadius = 14.dp, enabled = !uiState.isBuildingApp && promptDraft.isNotBlank()),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.3.dp, Brush.horizontalGradient(listOf(ArcCyan, ReactorBlue))),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF0A2436),
+                                contentColor = ArcCyan
+                            )
+                        ) {
+                            if (uiState.isBuildingApp) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = ArcCyan)
+                                Spacer(Modifier.size(8.dp))
+                                Text("Building App / Platform...", fontWeight = FontWeight.Bold)
+                            } else {
+                                Text("🚀 Build App / Platform Now", fontWeight = FontWeight.ExtraBold)
+                            }
                         }
                     }
                 }
-            }
 
-            Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
 
-            Text(
-                text = "MY BUILT APPS & PLATFORMS (${uiState.builtApps.size})",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                color = InkSecondary
-            )
+                Text(
+                    text = "MY BUILT APPS & PLATFORMS (${uiState.builtApps.size})",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = InkSecondary
+                )
 
-            Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(8.dp))
 
-            if (uiState.builtApps.isEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = HudSurface.copy(alpha = 0.7f),
-                    border = BorderStroke(1.dp, HudBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "এখনো কোনো অ্যাপ বা প্লাটফর্ম তৈরি করা হয়নি। উপরের বক্সে লিখুন অথবা যেকোনো টেমপ্লেটে ট্যাপ করুন!",
-                        fontSize = 12.sp,
-                        color = InkSecondary,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(uiState.builtApps, key = { it.id }) { item ->
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = HudSurface.copy(alpha = 0.88f),
-                            border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.45f))
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                if (uiState.builtApps.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = HudSurface.copy(alpha = 0.7f),
+                        border = BorderStroke(1.dp, HudBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "এখনো কোনো অ্যাপ বা প্লাটফর্ম তৈরি করা হয়নি। উপরের বক্সে লিখুন অথবা টেমপ্লেটে ট্যাপ করুন — এরপর ১ ট্যাপেই .APK বানিয়ে ইনস্টল করতে পারবেন!",
+                            fontSize = 12.sp,
+                            color = InkSecondary,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(uiState.builtApps, key = { it.id }) { item ->
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = HudSurface.copy(alpha = 0.88f),
+                                border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.45f))
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(item.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = InkPrimary)
-                                        Text("${item.category} • ${item.createdAt}", fontSize = 11.sp, color = InkSecondary)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(item.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = InkPrimary)
+                                            Text("${item.category} • ${item.createdAt}", fontSize = 11.sp, color = InkSecondary)
+                                        }
+                                        IconButton(onClick = { onDeleteApp(item.id) }) {
+                                            Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = Color(0xFFFF6E6E))
+                                        }
                                     }
-                                    IconButton(onClick = { onDeleteApp(item.id) }) {
-                                        Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = Color(0xFFFF6E6E))
-                                    }
-                                }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedButton(
-                                        onClick = { onOpenPreview(item) },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .premierGlow(ArcCyan, cornerRadius = 10.dp),
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, ArcCyan)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text("▶ Launch", color = ArcCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    OutlinedButton(
-                                        onClick = {
-                                            val (_, msg) = AppBuilderRepository.exportToDownloads(context, item.title, item.filePath)
-                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                        },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .premierGlow(EmeraldReady, cornerRadius = 10.dp),
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, EmeraldReady)
-                                    ) {
-                                        Text("⬇ HTML", color = EmeraldReady, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    OutlinedButton(
-                                        onClick = { AppBuilderRepository.shareHtml(context, item.title, item.filePath) },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, HudBorder)
-                                    ) {
-                                        Text("↗ Share", color = InkPrimary, fontSize = 12.sp)
+                                        OutlinedButton(
+                                            onClick = { onOpenPreview(item) },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .premierGlow(ArcCyan, cornerRadius = 10.dp),
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, ArcCyan)
+                                        ) {
+                                            Text("▶ Open", color = ArcCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onBuildApk(item) },
+                                            enabled = !uiState.isBuildingApk,
+                                            modifier = Modifier
+                                                .weight(1.3f)
+                                                .premierGlow(AmberAlert, cornerRadius = 10.dp, enabled = !uiState.isBuildingApk),
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, AmberAlert)
+                                        ) {
+                                            Text(
+                                                text = if (uiState.isBuildingApk) "⏳ Building..." else "📦 Build & Install APK",
+                                                color = AmberAlert,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -495,6 +596,68 @@ fun AppBuilderScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ApkStatusBanner(
+    isBuilding: Boolean,
+    status: String,
+    readyApkPath: String,
+    onInstallReadyApk: (String) -> Unit,
+    onClear: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF0A1D2B),
+        border = BorderStroke(1.dp, if (readyApkPath.isNotBlank()) EmeraldReady else ArcCyan),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (isBuilding) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = ArcCyan)
+                }
+                Text(
+                    text = status.ifBlank { "APK তৈরি হচ্ছে..." },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = InkPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                if (!isBuilding) {
+                    Text(
+                        text = "✕",
+                        fontSize = 14.sp,
+                        color = InkSecondary,
+                        modifier = Modifier
+                            .clickable { onClear() }
+                            .padding(horizontal = 4.dp)
+                    )
+                }
+            }
+            if (readyApkPath.isNotBlank()) {
+                Button(
+                    onClick = { onInstallReadyApk(readyApkPath) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .premierGlow(EmeraldReady, cornerRadius = 10.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = EmeraldReady,
+                        contentColor = VoidBlack
+                    )
+                ) {
+                    Text("📲 Install APK Now", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                }
+            }
         }
     }
 }

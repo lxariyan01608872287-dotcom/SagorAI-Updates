@@ -324,7 +324,7 @@ fun SettingsScreen(
                             color = HudBorder
                         )
                         Text(
-                            text = "VER: 2.4.0",
+                            text = "VER: 2.5.0",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = InkSecondary,

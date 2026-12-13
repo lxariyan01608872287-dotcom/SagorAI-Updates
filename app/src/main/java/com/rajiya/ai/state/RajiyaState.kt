@@ -18,6 +18,8 @@ import com.rajiya.ai.audio.WakeWordService
 import com.rajiya.ai.notifications.ReminderScheduler
 import com.rajiya.ai.overlay.FloatingOrbService
 import com.rajiya.ai.data.AppBuilderRepository
+import com.rajiya.ai.data.GitHubApkBuilderService
+import java.io.File
 import com.rajiya.ai.data.AppUpdateChecker
 import com.rajiya.ai.data.BuiltAppItem
 import com.rajiya.ai.data.AppUpdateInfo
@@ -107,6 +109,9 @@ data class RajiyaUiState(
     val builtApps: List<BuiltAppItem> = emptyList(),
     val activePreviewApp: BuiltAppItem? = null,
     val isBuildingApp: Boolean = false,
+    val isBuildingApk: Boolean = false,
+    val apkBuildStatus: String = "",
+    val readyApkPath: String = "",
     val ownerGithubTokenSaved: Boolean = false,
     val ownerLicenses: List<LicenseEntry> = emptyList(),
     val isOwnerLicensesLoading: Boolean = false,
@@ -1184,6 +1189,69 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         isBuildingApp = false,
                         lastExecutedAction = "Build failed: ${err.localizedMessage ?: "Try again"}"
+                    )
+                }
+            }
+        }
+    }
+
+
+    fun saveGithubTokenFromStudio(token: String) {
+        licenseManager.saveOwnerGithubToken(token)
+        _uiState.update {
+            it.copy(
+                ownerGithubTokenSaved = licenseManager.getOwnerGithubToken().isNotBlank(),
+                apkBuildStatus = "GitHub Token সেভ হয়েছে! এখন Build & Install APK চাপুন।"
+            )
+        }
+    }
+
+    fun clearApkBuildStatus() {
+        _uiState.update { it.copy(apkBuildStatus = "", readyApkPath = "") }
+    }
+
+    fun installReadyApk(path: String) {
+        if (path.isBlank()) return
+        GitHubApkBuilderService.installApk(getApplication(), File(path))
+    }
+
+    fun buildAndInstallApk(item: BuiltAppItem) {
+        val state = _uiState.value
+        if (state.isBuildingApk) return
+        val token = licenseManager.getOwnerGithubToken()
+        if (token.isBlank()) {
+            _uiState.update {
+                it.copy(apkBuildStatus = "প্রথমে নিচে GitHub Token সেভ করুন (repo + workflow পারমিশন সহ)।")
+            }
+            return
+        }
+        _uiState.update {
+            it.copy(isBuildingApk = true, apkBuildStatus = "শুরু হচ্ছে...", readyApkPath = "")
+        }
+        viewModelScope.launch {
+            val res = GitHubApkBuilderService.buildAndDownloadApk(
+                context = getApplication(),
+                token = token,
+                appTitle = item.title,
+                htmlFilePath = item.filePath,
+                onProgress = { msg ->
+                    _uiState.update { it.copy(apkBuildStatus = msg) }
+                }
+            )
+            res.onSuccess { apkFile ->
+                _uiState.update {
+                    it.copy(
+                        isBuildingApk = false,
+                        apkBuildStatus = "✅ APK তৈরি সম্পন্ন! ইনস্টলার ওপেন হচ্ছে...",
+                        readyApkPath = apkFile.absolutePath
+                    )
+                }
+                GitHubApkBuilderService.installApk(getApplication(), apkFile)
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isBuildingApk = false,
+                        apkBuildStatus = "❌ ${err.localizedMessage ?: "APK তৈরি ব্যর্থ হয়েছে"}"
                     )
                 }
             }

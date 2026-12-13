@@ -183,6 +183,10 @@ fun RajiyaNavGraph(
                 AppBuilderScreen(
                     uiState = uiState,
                     onBuildApp = vm::buildAppOrPlatform,
+                    onBuildApk = vm::buildAndInstallApk,
+                    onInstallReadyApk = vm::installReadyApk,
+                    onClearApkStatus = vm::clearApkBuildStatus,
+                    onSaveGithubToken = vm::saveGithubTokenFromStudio,
                     onOpenPreview = vm::openAppPreview,
                     onClosePreview = vm::closeAppPreview,
                     onDeleteApp = vm::deleteBuiltApp,
