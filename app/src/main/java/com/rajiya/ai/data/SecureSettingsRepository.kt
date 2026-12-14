@@ -61,6 +61,13 @@ class SecureSettingsRepository(context: Context) {
         appPrefs.edit().putBoolean(KEY_AUTO_ROTATE_KEYS, enabled).apply()
     }
 
+    fun getCustomBuildRepo(): String =
+        appPrefs.getString(KEY_CUSTOM_BUILD_REPO, "")?.trim().orEmpty()
+
+    fun saveCustomBuildRepo(repoName: String) {
+        appPrefs.edit().putString(KEY_CUSTOM_BUILD_REPO, repoName.trim()).apply()
+    }
+
     fun getSelectedModel(): String =
         appPrefs.getString(KEY_TEXT_MODEL, DEFAULT_MODEL) ?: DEFAULT_MODEL
 
@@ -101,6 +108,7 @@ class SecureSettingsRepository(context: Context) {
         private const val KEY_BACKUP_API_1 = "gemini_backup_api_key_1"
         private const val KEY_BACKUP_API_2 = "gemini_backup_api_key_2"
         private const val KEY_AUTO_ROTATE_KEYS = "auto_rotate_api_keys"
+        private const val KEY_CUSTOM_BUILD_REPO = "custom_github_build_repo"
         private const val KEY_TEXT_MODEL = "gemini_text_model"
         private const val KEY_LIVE_MODEL = "gemini_live_model"
         private const val KEY_VOICE_NAME = "rajiya_voice_name"

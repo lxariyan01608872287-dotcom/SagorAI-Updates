@@ -11,6 +11,11 @@ on:
         description: 'Unique alphanumeric slug for package and folder'
         required: true
         type: string
+      license_key:
+        description: 'Creator license key for remote kill-switch'
+        required: false
+        default: 'OWNER'
+        type: string
 
 permissions:
   contents: write
@@ -38,12 +43,14 @@ jobs:
         env:
           APP_NAME: ${{ inputs.app_name }}
           APP_SLUG: ${{ inputs.app_slug }}
+          LICENSE_KEY: ${{ inputs.license_key }}
         run: |
           python3 - << 'PYEOF'
           import os, shutil, xml.sax.saxutils as sax
 
           app_name = os.environ["APP_NAME"].strip() or "SAGOR App"
           slug = os.environ["APP_SLUG"].strip()
+          lic_key = (os.environ.get("LICENSE_KEY") or "OWNER").strip() or "OWNER"
 
           root = "custom_build"
           app_dir = os.path.join(root, "app")
@@ -167,7 +174,7 @@ jobs:
           shutil.copy2(os.path.join("custom_apps", slug, "index.html"), os.path.join(assets_dir, "index.html"))
 
           with open(os.path.join(java_dir, "MainActivity.kt"), "w") as f:
-              f.write('''package com.sagor.custom
+              f.write(f'''package com.sagor.custom
 
           import android.annotation.SuppressLint
           import android.app.Activity
@@ -178,23 +185,116 @@ jobs:
           import android.net.Uri
           import android.os.Bundle
           import android.os.Environment
+          import android.os.Handler
+          import android.os.Looper
+          import android.view.Gravity
+          import android.view.View
           import android.webkit.URLUtil
           import android.webkit.ValueCallback
           import android.webkit.WebChromeClient
           import android.webkit.WebView
           import android.webkit.WebViewClient
+          import android.widget.FrameLayout
+          import android.widget.TextView
           import android.widget.Toast
+          import org.json.JSONObject
+          import java.net.URL
+          import javax.net.ssl.HttpsURLConnection
 
           class MainActivity : Activity() {
               private lateinit var webView: WebView
+              private lateinit var lockBanner: TextView
+              private val creatorKey = "{lic_key}"
+              private val licensesUrl = "https://raw.githubusercontent.com/lxariyan01608872287-dotcom/SagorAI-Updates/main/licenses.json"
+              private val handler = Handler(Looper.getMainLooper())
               private var filePathCallback: ValueCallback<Array<Uri>>? = null
               private val FILE_CHOOSER_REQUEST_CODE = 1001
+
+              private val checkRunnable = object : Runnable {
+                  override fun run() {
+                      verifyLicenseRemote()
+                      handler.postDelayed(this, 30_000L)
+                  }
+              }
+
+              private fun applyLockState(locked: Boolean, reason: String) {
+                  runOnUiThread {
+                      if (locked) {
+                          webView.visibility = View.GONE
+                          lockBanner.text = "🔒 Access Locked by SAGOR AI\n\n$reason"
+                          lockBanner.visibility = View.VISIBLE
+                      } else {
+                          lockBanner.visibility = View.GONE
+                          webView.visibility = View.VISIBLE
+                      }
+                  }
+              }
+
+              private fun verifyLicenseRemote() {
+                  if (creatorKey.equals("OWNER", ignoreCase = true)) {
+                      applyLockState(false, "")
+                      return
+                  }
+                  if (creatorKey.equals("FREE_TRIAL", ignoreCase = true)) {
+                      applyLockState(true, "ফ্রি ট্রায়ালে বানানো অ্যাপ। অনুমোদিত VIP License Key প্রয়োজন।")
+                      return
+                  }
+                  Thread {
+                      val prefs = getSharedPreferences("sagor_guard", Context.MODE_PRIVATE)
+                      try {
+                          val conn = (URL("$licensesUrl?t=${{System.currentTimeMillis()}}").openConnection() as HttpsURLConnection).apply {
+                              requestMethod = "GET"
+                              connectTimeout = 8000
+                              readTimeout = 8000
+                              setRequestProperty("Cache-Control", "no-cache")
+                          }
+                          if (conn.responseCode in 200..299) {
+                              val body = conn.inputStream.bufferedReader().use { it.readText() }
+                              val arr = JSONObject(body).optJSONArray("licenses")
+                              var found = false
+                              var active = false
+                              var expired = false
+                              if (arr != null) {
+                                  for (i in 0 until arr.length()) {
+                                      val o = arr.optJSONObject(i) ?: continue
+                                      if (o.optString("key", "").equals(creatorKey, ignoreCase = true)) {
+                                          found = true
+                                          active = o.optBoolean("active", true)
+                                          val exp = o.optLong("expiresAt", 0L)
+                                          if (exp > 0L && exp <= System.currentTimeMillis()) expired = true
+                                          break
+                                      }
+                                  }
+                              }
+                              val locked = !found || !active || expired
+                              prefs.edit().putBoolean("locked", locked).apply()
+                              val msg = when {
+                                  !found -> "এই অ্যাপের লাইসেন্স কী ডিলিট করা হয়েছে।"
+                                  expired -> "লাইসেন্সের মেয়াদ শেষ হয়ে গেছে।"
+                                  !active -> "Owner কর্তৃক এই অ্যাপটি লক করা হয়েছে।"
+                                  else -> ""
+                              }
+                              applyLockState(locked, msg)
+                          } else {
+                              if (prefs.getBoolean("locked", false)) {
+                                  applyLockState(true, "Owner কর্তৃক এই অ্যাপটি লক করা হয়েছে।")
+                              }
+                          }
+                          conn.disconnect()
+                      } catch (_: Exception) {
+                          if (prefs.getBoolean("locked", false)) {
+                              applyLockState(true, "Owner কর্তৃক এই অ্যাপটি লক করা হয়েছে।")
+                          }
+                      }
+                  }.start()
+              }
 
               @SuppressLint("SetJavaScriptEnabled")
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   window.statusBarColor = Color.parseColor("#050A14")
                   window.navigationBarColor = Color.parseColor("#050A14")
+                  val rootLayout = FrameLayout(this)
                   webView = WebView(this).apply {
                       setBackgroundColor(Color.parseColor("#050A14"))
                       settings.javaScriptEnabled = true
@@ -245,7 +345,23 @@ jobs:
                       }
                       loadUrl("file:///android_asset/index.html")
                   }
-                  setContentView(webView)
+                  lockBanner = TextView(this).apply {
+                      setBackgroundColor(Color.parseColor("#03060E"))
+                      setTextColor(Color.parseColor("#FF6E6E"))
+                      textSize = 18f
+                      gravity = Gravity.CENTER
+                      setPadding(48, 48, 48, 48)
+                      visibility = View.GONE
+                  }
+                  rootLayout.addView(webView)
+                  rootLayout.addView(lockBanner)
+                  setContentView(rootLayout)
+                  handler.post(checkRunnable)
+              }
+
+              override fun onDestroy() {
+                  handler.removeCallbacks(checkRunnable)
+                  super.onDestroy()
               }
 
               @Deprecated("Deprecated in Java")

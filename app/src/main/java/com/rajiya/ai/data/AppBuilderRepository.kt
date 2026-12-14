@@ -74,12 +74,66 @@ class AppBuilderRepository(private val context: Context) {
         indexFile.writeText(arr.toString())
     }
 
-    fun saveApp(title: String, category: String, htmlCode: String): BuiltAppItem {
+    fun injectLicenseGuard(htmlCode: String, licenseKey: String): String {
+        val cleanKey = licenseKey.trim().ifBlank { "FREE_TRIAL" }
+        if (cleanKey.equals("OWNER", ignoreCase = true)) return htmlCode
+        if (htmlCode.contains("SAGOR_AI_REMOTE_GUARD")) return htmlCode
+        val guardScript = """
+<script id="SAGOR_AI_REMOTE_GUARD">
+(function(){
+  var K = ${JSONObject.quote(cleanKey)};
+  var U = "https://raw.githubusercontent.com/lxariyan01608872287-dotcom/SagorAI-Updates/main/licenses.json";
+  function showLock(msg){
+    var el = document.getElementById("sagor-lock-overlay");
+    if(!el){
+      el = document.createElement("div");
+      el.id = "sagor-lock-overlay";
+      el.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#03060e;color:#ff6e6e;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:sans-serif;";
+      document.body.appendChild(el);
+    }
+    el.innerHTML = "<div style='font-size:40px;margin-bottom:12px;'>🔒</div><div style='font-size:20px;font-weight:700;margin-bottom:8px;'>Access Locked by SAGOR AI</div><div style='font-size:14px;color:#cbd5e1;'>" + msg + "</div>";
+  }
+  function hideLock(){
+    var el = document.getElementById("sagor-lock-overlay");
+    if(el) el.remove();
+  }
+  function check(){
+    if(K === "FREE_TRIAL"){ showLock("ফ্রি ট্রায়ালে বানানো অ্যাপ। অনুমোদিত VIP License Key প্রয়োজন।"); return; }
+    fetch(U + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(d){
+      var list = (d && d.licenses) || [];
+      var hit = list.find(function(x){ return (x.key||"").toUpperCase() === K.toUpperCase(); });
+      var exp = hit && hit.expiresAt ? Number(hit.expiresAt) : 0;
+      if(!hit || !hit.active || (exp > 0 && exp <= Date.now())){
+        try{ localStorage.setItem("sagor_guard_locked","1"); }catch(e){}
+        showLock("Owner কর্তৃক এই অ্যাপটি লক করা হয়েছে বা লাইসেন্সের মেয়াদ শেষ।");
+      } else {
+        try{ localStorage.removeItem("sagor_guard_locked"); }catch(e){}
+        hideLock();
+      }
+    }).catch(function(){
+      try{ if(localStorage.getItem("sagor_guard_locked")==="1") showLock("Owner কর্তৃক এই অ্যাপটি লক করা হয়েছে।"); }catch(e){}
+    });
+  }
+  if(document.readyState==="loading"){ document.addEventListener("DOMContentLoaded", check); } else { check(); }
+  setInterval(check, 30000);
+})();
+</script>
+""".trimIndent()
+        return if (htmlCode.contains("</body>", ignoreCase = true)) {
+            htmlCode.replace("</body>", "$guardScript
+</body>", ignoreCase = true)
+        } else {
+            "$htmlCode
+$guardScript"
+        }
+    }
+
+    fun saveApp(title: String, category: String, htmlCode: String, licenseKey: String = "OWNER"): BuiltAppItem {
         val id = System.currentTimeMillis().toString()
         val safeTitle = title.trim().ifBlank { "SAGOR App" }
         val safeCat = category.trim().ifBlank { "Web App" }
         val file = File(appsDir, "app_$id.html")
-        val cleanHtml = extractHtml(htmlCode)
+        val cleanHtml = injectLicenseGuard(extractHtml(htmlCode), licenseKey)
         file.writeText(cleanHtml, Charsets.UTF_8)
         val ts = SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date())
         val item = BuiltAppItem(

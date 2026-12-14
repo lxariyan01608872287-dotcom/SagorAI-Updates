@@ -1,6 +1,6 @@
 {
-  "versionCode": 64,
-  "versionName": "2.6.4",
+  "versionCode": 65,
+  "versionName": "2.6.5",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "notes": "v2.6.4: App Studio thinkingConfig fix & 1-click GitHub Pages Web Publish, Backup Gemini API Keys with 429 Auto-Rotation, and R8/ProGuard release protection"
+  "notes": "v2.6.5: Remote Kill-Switch License Guard in every generated app & custom APK, plus Delete button in Owner License Manager"
 }

@@ -52,8 +52,12 @@ object GitHubApkBuilderService {
         token: String,
         appTitle: String,
         htmlFilePath: String,
+        targetRepo: String = REPO,
+        licenseKey: String = "OWNER",
         onProgress: (String) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
+        val activeRepo = targetRepo.trim().ifBlank { REPO }
+        val activeKey = licenseKey.trim().ifBlank { "FREE_TRIAL" }
         val cleanToken = token.trim()
         if (cleanToken.isBlank()) {
             return@withContext Result.failure(
@@ -70,7 +74,7 @@ object GitHubApkBuilderService {
 
         // Step 1: Commit custom_apps/<slug>/index.html
         onProgress("1/4 • কোড GitHub-এ আপলোড হচ্ছে...")
-        val contentUrl = "https://api.github.com/repos/$REPO/contents/custom_apps/$slug/index.html"
+        val contentUrl = "https://api.github.com/repos/$activeRepo/contents/custom_apps/$slug/index.html"
         val putBody = JSONObject()
             .put("message", "Build custom app: $appTitle ($slug)")
             .put("content", htmlB64)
@@ -94,7 +98,7 @@ object GitHubApkBuilderService {
         // Step 2: Trigger workflow_dispatch
         onProgress("2/4 • ক্লাউড APK বিল্ড শুরু হচ্ছে...")
         val dispatchTime = System.currentTimeMillis()
-        val dispatchUrl = "https://api.github.com/repos/$REPO/actions/workflows/$WORKFLOW_FILE/dispatches"
+        val dispatchUrl = "https://api.github.com/repos/$activeRepo/actions/workflows/$WORKFLOW_FILE/dispatches"
         val dispatchBody = JSONObject()
             .put("ref", "main")
             .put(
@@ -102,6 +106,7 @@ object GitHubApkBuilderService {
                 JSONObject()
                     .put("app_name", appTitle.take(40))
                     .put("app_slug", slug)
+                    .put("license_key", activeKey)
             )
             .toString()
 
@@ -123,7 +128,7 @@ object GitHubApkBuilderService {
         onProgress("3/4 • সার্ভার APK কম্পাইল করছে (প্রায় ১ মিনিট)...")
         var runId: Long? = null
         var conclusion = ""
-        val runsUrl = "https://api.github.com/repos/$REPO/actions/workflows/$WORKFLOW_FILE/runs?per_page=5"
+        val runsUrl = "https://api.github.com/repos/$activeRepo/actions/workflows/$WORKFLOW_FILE/runs?per_page=5"
 
         for (attempt in 1..48) {
             delay(5_000L)

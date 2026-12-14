@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -111,6 +112,7 @@ fun SettingsScreen(
     onLoadOwnerLicenses: () -> Unit = {},
     onCreateOwnerLicense: (String, Int) -> Unit = { _, _ -> },
     onToggleOwnerLicense: (String) -> Unit = {},
+    onDeleteOwnerLicense: (String) -> Unit = {},
     onActivateLicense: (String) -> Unit = {},
     onToggleWakeWord: () -> Unit = {},
     onSaveBackupApiKeys: (String, String) -> Unit = { _, _ -> },
@@ -332,7 +334,7 @@ fun SettingsScreen(
                             color = HudBorder
                         )
                         Text(
-                            text = "VER: 2.6.4",
+                            text = "VER: 2.6.5",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = InkSecondary,
@@ -665,6 +667,18 @@ fun SettingsScreen(
                                             fontWeight = FontWeight.Bold,
                                             color = if (entry.active) EmeraldReady else Color(0xFFFF5252),
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onDeleteOwnerLicense(entry.key) },
+                                        enabled = !uiState.isOwnerLicensesLoading,
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Delete,
+                                            contentDescription = "Delete Key",
+                                            tint = Color(0xFFFF6E6E),
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }

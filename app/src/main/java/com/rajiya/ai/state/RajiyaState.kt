@@ -120,6 +120,7 @@ data class RajiyaUiState(
     val webPublishStatus: String = "",
     val publishedWebUrl: String = "",
     val ownerGithubTokenSaved: Boolean = false,
+    val customBuildRepo: String = "",
     val ownerLicenses: List<LicenseEntry> = emptyList(),
     val isOwnerLicensesLoading: Boolean = false,
     val ownerLicenseMessage: String = "",
@@ -169,7 +170,12 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
             runCatching { WakeWordService.start(application) }
         }
         observeIncomingNotifications()
-        _uiState.update { it.copy(ownerGithubTokenSaved = licenseManager.getOwnerGithubToken().isNotBlank()) }
+        _uiState.update {
+            it.copy(
+                ownerGithubTokenSaved = licenseManager.getOwnerGithubToken().isNotBlank(),
+                customBuildRepo = repo.getCustomBuildRepo()
+            )
+        }
         val key = repo.getApiKey()
         val backup1 = repo.getBackupApiKey1()
         val backup2 = repo.getBackupApiKey2()
@@ -560,6 +566,21 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                     } else {
                         err ?: "লাইসেন্স তৈরি করা যায়নি।"
                     }
+                )
+            }
+        }
+    }
+
+    fun deleteOwnerLicense(key: String) {
+        if (_uiState.value.isOwnerLicensesLoading) return
+        _uiState.update { it.copy(isOwnerLicensesLoading = true, ownerLicenseMessage = "") }
+        viewModelScope.launch {
+            val (entries, err) = licenseManager.deleteLicense(key)
+            _uiState.update {
+                it.copy(
+                    isOwnerLicensesLoading = false,
+                    ownerLicenses = entries ?: it.ownerLicenses,
+                    ownerLicenseMessage = err ?: "Deleted $key (মেম্বারের সব অ্যাপ লক হয়ে যাবে)"
                 )
             }
         }
@@ -1240,7 +1261,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 if (!isQuota || idx == candidateKeys.lastIndex) break
             }
             res.onSuccess { (title, cat, html) ->
-                val saved = appBuilderRepo.saveApp(title, cat, html)
+                val creatorKey = if (state.licenseStatus.isMaster) "OWNER" else licenseManager.getSavedLicenseKey().ifBlank { "FREE_TRIAL" }
+                val saved = appBuilderRepo.saveApp(title, cat, html, creatorKey)
                 _uiState.update {
                     it.copy(
                         isBuildingApp = false,
@@ -1260,12 +1282,16 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
     }
 
 
-    fun saveGithubTokenFromStudio(token: String) {
+    fun saveGithubTokenFromStudio(token: String, repoName: String = "") {
         licenseManager.saveOwnerGithubToken(token)
+        if (repoName.isNotBlank()) {
+            repo.saveCustomBuildRepo(repoName)
+        }
         _uiState.update {
             it.copy(
                 ownerGithubTokenSaved = licenseManager.getOwnerGithubToken().isNotBlank(),
-                apkBuildStatus = "GitHub Token সেভ হয়েছে! এখন Build & Install APK চাপুন।"
+                customBuildRepo = repo.getCustomBuildRepo(),
+                apkBuildStatus = "GitHub কনফিগ সেভ হয়েছে! এখন APK বা Web বাটন চাপুন।"
             )
         }
     }
@@ -1338,11 +1364,14 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(isBuildingApk = true, apkBuildStatus = "শুরু হচ্ছে...", readyApkPath = "")
         }
         viewModelScope.launch {
+            val creatorKey = if (state.licenseStatus.isMaster) "OWNER" else licenseManager.getSavedLicenseKey().ifBlank { "FREE_TRIAL" }
             val res = GitHubApkBuilderService.buildAndDownloadApk(
                 context = getApplication(),
                 token = token,
                 appTitle = item.title,
                 htmlFilePath = item.filePath,
+                targetRepo = repo.getCustomBuildRepo(),
+                licenseKey = creatorKey,
                 onProgress = { msg ->
                     _uiState.update { it.copy(apkBuildStatus = msg) }
                 }

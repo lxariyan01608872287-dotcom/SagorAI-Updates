@@ -144,6 +144,13 @@ class LicenseManager(context: Context) {
         }
     }
 
+    suspend fun deleteLicense(key: String): Pair<List<LicenseEntry>?, String?> = withContext(Dispatchers.IO) {
+        val targetKey = key.trim().uppercase()
+        updateLicensesOnGitHub(commitMsg = "Delete license $targetKey") { list ->
+            list.removeAll { it.key.equals(targetKey, ignoreCase = true) }
+        }
+    }
+
     private fun generateUniqueKey(): String {
         val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         val rng = SecureRandom()
