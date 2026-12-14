@@ -205,7 +205,7 @@ fun AppBuilderScreen(
                 if (uiState.webPublishStatus.isNotBlank() || uiState.isPublishingWeb) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = DeepSlate.copy(alpha = 0.92f),
+                    color = HudSurface.copy(alpha = 0.92f),
                     border = BorderStroke(1.dp, EmeraldReady.copy(alpha = 0.7f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
