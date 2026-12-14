@@ -85,6 +85,8 @@ fun AppBuilderScreen(
     onSaveGithubToken: (String) -> Unit,
     onOpenPreview: (BuiltAppItem) -> Unit,
     onClosePreview: () -> Unit,
+    onPublishWeb: (BuiltAppItem) -> Unit = {},
+    onClearWebPublishStatus: () -> Unit = {},
     onDeleteApp: (String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -200,7 +202,59 @@ fun AppBuilderScreen(
                     }
                 }
 
-                if (uiState.apkBuildStatus.isNotBlank() || uiState.isBuildingApk) {
+                if (uiState.webPublishStatus.isNotBlank() || uiState.isPublishingWeb) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = DeepSlate.copy(alpha = 0.92f),
+                    border = BorderStroke(1.dp, EmeraldReady.copy(alpha = 0.7f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = uiState.webPublishStatus.ifBlank { "ওয়েবসাইট পাবলিশ হচ্ছে..." },
+                            fontSize = 12.sp,
+                            color = InkPrimary
+                        )
+                        if (uiState.publishedWebUrl.isNotBlank()) {
+                            Text(
+                                text = uiState.publishedWebUrl,
+                                fontSize = 11.sp,
+                                color = ArcCyan
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                android.content.Intent(
+                                                    android.content.Intent.ACTION_VIEW,
+                                                    android.net.Uri.parse(uiState.publishedWebUrl)
+                                                )
+                                            )
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, EmeraldReady)
+                                ) {
+                                    Text("🌐 Open Site", fontSize = 11.sp, color = EmeraldReady)
+                                }
+                                OutlinedButton(
+                                    onClick = onClearWebPublishStatus,
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, HudBorder)
+                                ) {
+                                    Text("Dismiss", fontSize = 11.sp, color = InkSecondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (uiState.apkBuildStatus.isNotBlank() || uiState.isBuildingApk) {
                     Spacer(Modifier.height(6.dp))
                     ApkStatusBanner(
                         isBuilding = uiState.isBuildingApk,
@@ -569,24 +623,40 @@ fun AppBuilderScreen(
                                         OutlinedButton(
                                             onClick = { onOpenPreview(item) },
                                             modifier = Modifier
-                                                .weight(1f)
+                                                .weight(0.9f)
                                                 .premierGlow(ArcCyan, cornerRadius = 10.dp),
                                             shape = RoundedCornerShape(10.dp),
                                             border = BorderStroke(1.dp, ArcCyan)
                                         ) {
-                                            Text("▶ Open", color = ArcCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text("▶ Open", color = ArcCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onPublishWeb(item) },
+                                            enabled = !uiState.isPublishingWeb,
+                                            modifier = Modifier
+                                                .weight(0.9f)
+                                                .premierGlow(EmeraldReady, cornerRadius = 10.dp, enabled = !uiState.isPublishingWeb),
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, EmeraldReady)
+                                        ) {
+                                            Text(
+                                                text = if (uiState.isPublishingWeb) "⏳..." else "🌐 Web",
+                                                color = EmeraldReady,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
                                         }
                                         OutlinedButton(
                                             onClick = { onBuildApk(item) },
                                             enabled = !uiState.isBuildingApk,
                                             modifier = Modifier
-                                                .weight(1.3f)
+                                                .weight(1.2f)
                                                 .premierGlow(AmberAlert, cornerRadius = 10.dp, enabled = !uiState.isBuildingApk),
                                             shape = RoundedCornerShape(10.dp),
                                             border = BorderStroke(1.dp, AmberAlert)
                                         ) {
                                             Text(
-                                                text = if (uiState.isBuildingApk) "⏳ Building..." else "📦 Build & Install APK",
+                                                text = if (uiState.isBuildingApk) "⏳ APK..." else "📦 APK",
                                                 color = AmberAlert,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold

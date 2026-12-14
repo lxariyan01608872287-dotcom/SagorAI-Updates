@@ -69,6 +69,9 @@ data class RajiyaUiState(
     val voiceState: VoiceSessionState = VoiceSessionState.STANDBY,
     val statusDetail: String = "Configure Gemini API key in Settings to activate SAGOR",
     val savedApiKey: String = "",
+    val backupApiKey1: String = "",
+    val backupApiKey2: String = "",
+    val autoRotateKeysEnabled: Boolean = true,
     val selectedModel: String = SecureSettingsRepository.DEFAULT_MODEL,
     val availableModels: List<String> = listOf(
         "gemini-flash-latest",
@@ -113,6 +116,9 @@ data class RajiyaUiState(
     val apkBuildStatus: String = "",
     val readyApkPath: String = "",
     val readyApkTitle: String = "",
+    val isPublishingWeb: Boolean = false,
+    val webPublishStatus: String = "",
+    val publishedWebUrl: String = "",
     val ownerGithubTokenSaved: Boolean = false,
     val ownerLicenses: List<LicenseEntry> = emptyList(),
     val isOwnerLicensesLoading: Boolean = false,
@@ -165,6 +171,9 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         observeIncomingNotifications()
         _uiState.update { it.copy(ownerGithubTokenSaved = licenseManager.getOwnerGithubToken().isNotBlank()) }
         val key = repo.getApiKey()
+        val backup1 = repo.getBackupApiKey1()
+        val backup2 = repo.getBackupApiKey2()
+        val autoRotate = repo.isAutoRotateKeysEnabled()
         val model = repo.getSelectedModel()
         val liveModel = repo.getSelectedLiveModel()
         val voiceName = repo.getSelectedVoiceName()
@@ -174,6 +183,9 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 savedApiKey = key,
+                backupApiKey1 = backup1,
+                backupApiKey2 = backup2,
+                autoRotateKeysEnabled = autoRotate,
                 selectedModel = model,
                 selectedLiveModel = liveModel,
                 selectedVoiceName = voiceName,
@@ -858,30 +870,45 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         inputVideoMimeType: String = "video/mp4"
     ) {
         val state = _uiState.value
-        when (val res = GeminiChatService.sendChat(
-            apiKey = state.savedApiKey,
-            model = state.selectedModel,
-            preferredLanguage = state.preferredLanguage,
-            history = historyContext,
-            userMessage = prompt,
-            imageBase64 = imageBase64,
-            documentBase64 = documentBase64,
-            documentMimeType = documentMimeType,
-            documentName = documentName,
-            inputVideoBase64 = inputVideoBase64,
-            inputVideoMimeType = inputVideoMimeType,
-            useWebSearch = state.isWebSearchEnabled,
-            memoryContext = memoryRepo.buildMemoryContextForPrompt(),
-            onExecuteAction = { name, args ->
-                withContext(Dispatchers.Main) {
-                    val outcome = deviceActions.execute(name, args)
-                    if (outcome.updatedMemory) {
-                        refreshMemorySnapshot(outcome.summary, true)
+        val candidateKeys = if (state.autoRotateKeysEnabled) {
+            repo.getAllConfiguredApiKeys().ifEmpty { listOf(state.savedApiKey) }
+        } else {
+            listOf(state.savedApiKey)
+        }
+        var res: ChatApiResult = ChatApiResult.Failure("No Gemini API key configured.")
+        for (idx in candidateKeys.indices) {
+            val activeKey = candidateKeys[idx]
+            res = GeminiChatService.sendChat(
+                apiKey = activeKey,
+                model = state.selectedModel,
+                preferredLanguage = state.preferredLanguage,
+                history = historyContext,
+                userMessage = prompt,
+                imageBase64 = imageBase64,
+                documentBase64 = documentBase64,
+                documentMimeType = documentMimeType,
+                documentName = documentName,
+                inputVideoBase64 = inputVideoBase64,
+                inputVideoMimeType = inputVideoMimeType,
+                useWebSearch = state.isWebSearchEnabled,
+                memoryContext = memoryRepo.buildMemoryContextForPrompt(),
+                onExecuteAction = { name, args ->
+                    withContext(Dispatchers.Main) {
+                        val outcome = deviceActions.execute(name, args)
+                        if (outcome.updatedMemory) {
+                            refreshMemorySnapshot(outcome.summary, true)
+                        }
+                        outcome
                     }
-                    outcome
                 }
-            }
-        )) {
+            )
+            if (res is ChatApiResult.Success) break
+            val err = (res as ChatApiResult.Failure).errorMessage
+            val isQuota = err.contains("429") || err.contains("quota", ignoreCase = true) ||
+                err.contains("rate limit", ignoreCase = true) || err.contains("resource_exhausted", ignoreCase = true)
+            if (!isQuota || idx == candidateKeys.lastIndex) break
+        }
+        when (res) {
             is ChatApiResult.Success -> {
                 val generatedPath = res.generatedImageBase64?.let { b64 ->
                     withContext(Dispatchers.IO) {
@@ -995,6 +1022,23 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // --- Settings & API Config ---
+
+    fun saveBackupApiKeys(key1: String, key2: String) {
+        repo.saveBackupApiKeys(key1, key2)
+        _uiState.update {
+            it.copy(
+                backupApiKey1 = key1.trim(),
+                backupApiKey2 = key2.trim(),
+                settingsFeedback = "Backup API Keys সেভ হয়েছে (Auto-Rotate সক্রিয়)",
+                settingsError = ""
+            )
+        }
+    }
+
+    fun toggleAutoRotateKeys(enabled: Boolean) {
+        repo.setAutoRotateKeysEnabled(enabled)
+        _uiState.update { it.copy(autoRotateKeysEnabled = enabled) }
+    }
 
     fun saveApiKey(rawKey: String) {
         val cleaned = rawKey.trim()
@@ -1181,7 +1225,20 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         if (state.isBuildingApp || state.savedApiKey.isBlank()) return
         _uiState.update { it.copy(isBuildingApp = true) }
         viewModelScope.launch {
-            val res = GeminiChatService.generateAppHtml(state.savedApiKey, state.selectedModel, prompt)
+            val candidateKeys = if (state.autoRotateKeysEnabled) {
+                repo.getAllConfiguredApiKeys().ifEmpty { listOf(state.savedApiKey) }
+            } else {
+                listOf(state.savedApiKey)
+            }
+            var res: Result<Triple<String, String, String>> = Result.failure(Exception("API key required"))
+            for (idx in candidateKeys.indices) {
+                res = GeminiChatService.generateAppHtml(candidateKeys[idx], state.selectedModel, prompt)
+                if (res.isSuccess) break
+                val err = res.exceptionOrNull()?.localizedMessage.orEmpty()
+                val isQuota = err.contains("429") || err.contains("quota", ignoreCase = true) ||
+                    err.contains("rate limit", ignoreCase = true) || err.contains("resource_exhausted", ignoreCase = true)
+                if (!isQuota || idx == candidateKeys.lastIndex) break
+            }
             res.onSuccess { (title, cat, html) ->
                 val saved = appBuilderRepo.saveApp(title, cat, html)
                 _uiState.update {
@@ -1215,6 +1272,51 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearApkBuildStatus() {
         _uiState.update { it.copy(apkBuildStatus = "", readyApkPath = "") }
+    }
+
+    fun clearWebPublishStatus() {
+        _uiState.update { it.copy(webPublishStatus = "", publishedWebUrl = "") }
+    }
+
+    fun publishBuiltAppToWeb(item: BuiltAppItem) {
+        val state = _uiState.value
+        if (state.isPublishingWeb) return
+        val token = licenseManager.getOwnerGithubToken()
+        if (token.isBlank()) {
+            _uiState.update {
+                it.copy(webPublishStatus = "প্রথমে নিচে GitHub Token সেভ করুন (repo পারমিশন সহ)।")
+            }
+            return
+        }
+        _uiState.update {
+            it.copy(isPublishingWeb = true, webPublishStatus = "শুরু হচ্ছে...", publishedWebUrl = "")
+        }
+        viewModelScope.launch {
+            val res = GitHubApkBuilderService.publishWebApp(
+                token = token,
+                appTitle = item.title,
+                htmlFilePath = item.filePath,
+                onProgress = { msg ->
+                    _uiState.update { it.copy(webPublishStatus = msg) }
+                }
+            )
+            res.onSuccess { liveUrl ->
+                _uiState.update {
+                    it.copy(
+                        isPublishingWeb = false,
+                        webPublishStatus = "✅ ওয়েবসাইট লাইভ হয়েছে! ১-২ মিনিট পর লিংক কাজ করবে।",
+                        publishedWebUrl = liveUrl
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isPublishingWeb = false,
+                        webPublishStatus = "❌ ${err.localizedMessage ?: "Web পাবলিশ ব্যর্থ হয়েছে"}"
+                    )
+                }
+            }
+        }
     }
 
     fun installReadyApk(path: String) {

@@ -723,12 +723,27 @@ object GeminiChatService {
         val contents = JSONArray().put(
             JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))
         )
+        val baseJsonCfg = JSONObject().put("responseMimeType", "application/json")
         val genCfg = JSONObject()
             .put("responseMimeType", "application/json")
             .put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
-        var res = postGenerateContent(trimmedKey, model, sys, contents, null, genCfg)
-        if (res is ChatApiResult.Failure && res.errorMessage.contains("400")) {
-            res = postGenerateContent(trimmedKey, model, sys, contents, null, null)
+        var activeModel = model
+        var res = postGenerateContent(trimmedKey, activeModel, sys, contents, null, genCfg)
+        if (res is ChatApiResult.Failure && (
+            res.errorMessage.contains("invalid argument", ignoreCase = true) ||
+            res.errorMessage.contains("thinking", ignoreCase = true) ||
+            res.errorMessage.contains("400", ignoreCase = true)
+        )) {
+            res = postGenerateContent(trimmedKey, activeModel, sys, contents, null, baseJsonCfg)
+        }
+        if (res is ChatApiResult.Failure && isRetryableModelError(res.errorMessage)) {
+            val fallbacks = listOf("gemini-2.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest")
+                .filterNot { it.equals(activeModel, ignoreCase = true) }
+            for (fb in fallbacks) {
+                activeModel = fb
+                res = postGenerateContent(trimmedKey, activeModel, sys, contents, null, baseJsonCfg)
+                if (res is ChatApiResult.Success) break
+            }
         }
         if (res is ChatApiResult.Failure) return@withContext Result.failure(Exception(res.errorMessage))
         try {

@@ -26,6 +26,8 @@ import java.util.concurrent.TimeUnit
 object GitHubApkBuilderService {
 
     private const val REPO = "lxariyan01608872287-dotcom/SagorAI-Updates"
+    private const val WEB_STORE_REPO = "lxariyan01608872287-dotcom/SagorStore"
+    private const val WEB_STORE_BASE_URL = "https://lxariyan01608872287-dotcom.github.io/SagorStore"
     private const val WORKFLOW_FILE = "build-custom-app.yml"
 
     private val client = OkHttpClient.Builder()
@@ -232,6 +234,49 @@ object GitHubApkBuilderService {
         } catch (_: Exception) {
             0L
         }
+    }
+
+    suspend fun publishWebApp(
+        token: String,
+        appTitle: String,
+        htmlFilePath: String,
+        onProgress: (String) -> Unit
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val cleanToken = token.trim()
+        if (cleanToken.isBlank()) {
+            return@withContext Result.failure(
+                Exception("GitHub Token সেট করা নেই। নিচে বা Settings-এ Token সেভ করুন।")
+            )
+        }
+        val htmlFile = File(htmlFilePath)
+        if (!htmlFile.exists()) {
+            return@withContext Result.failure(Exception("HTML সোর্স ফাইল পাওয়া যায়নি।"))
+        }
+
+        val slug = makeSlug(appTitle)
+        val htmlB64 = Base64.encodeToString(htmlFile.readBytes(), Base64.NO_WRAP)
+        onProgress("🌐 GitHub Pages-এ ওয়েবসাইট পাবলিশ হচ্ছে...")
+        val contentUrl = "https://api.github.com/repos/$WEB_STORE_REPO/contents/apps/$slug/index.html"
+        val putBody = JSONObject()
+            .put("message", "Publish web app: $appTitle ($slug)")
+            .put("content", htmlB64)
+            .put("branch", "main")
+            .toString()
+
+        val putReq = Request.Builder()
+            .url(contentUrl)
+            .header("Authorization", "Bearer $cleanToken")
+            .header("Accept", "application/vnd.github+json")
+            .put(putBody.toRequestBody("application/json".toMediaType()))
+            .build()
+
+        client.newCall(putReq).execute().use { resp ->
+            if (!resp.isSuccessful) {
+                val err = resp.body?.string().orEmpty().take(180)
+                return@withContext Result.failure(Exception("Web পাবলিশ ব্যর্থ (${resp.code}): $err"))
+            }
+        }
+        Result.success("$WEB_STORE_BASE_URL/apps/$slug/")
     }
 
     fun installApk(context: Context, apkFile: File) {

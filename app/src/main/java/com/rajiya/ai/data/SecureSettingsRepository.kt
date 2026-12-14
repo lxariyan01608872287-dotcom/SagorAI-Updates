@@ -38,6 +38,29 @@ class SecureSettingsRepository(context: Context) {
         securePrefs.edit().remove(KEY_GEMINI_API).apply()
     }
 
+    fun getBackupApiKey1(): String = securePrefs.getString(KEY_BACKUP_API_1, "") ?: ""
+
+    fun getBackupApiKey2(): String = securePrefs.getString(KEY_BACKUP_API_2, "") ?: ""
+
+    fun saveBackupApiKeys(key1: String, key2: String) {
+        securePrefs.edit()
+            .putString(KEY_BACKUP_API_1, key1.trim())
+            .putString(KEY_BACKUP_API_2, key2.trim())
+            .apply()
+    }
+
+    fun getAllConfiguredApiKeys(): List<String> =
+        listOf(getApiKey(), getBackupApiKey1(), getBackupApiKey2())
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+
+    fun isAutoRotateKeysEnabled(): Boolean = appPrefs.getBoolean(KEY_AUTO_ROTATE_KEYS, true)
+
+    fun setAutoRotateKeysEnabled(enabled: Boolean) {
+        appPrefs.edit().putBoolean(KEY_AUTO_ROTATE_KEYS, enabled).apply()
+    }
+
     fun getSelectedModel(): String =
         appPrefs.getString(KEY_TEXT_MODEL, DEFAULT_MODEL) ?: DEFAULT_MODEL
 
@@ -75,6 +98,9 @@ class SecureSettingsRepository(context: Context) {
 
     companion object {
         private const val KEY_GEMINI_API = "gemini_api_key"
+        private const val KEY_BACKUP_API_1 = "gemini_backup_api_key_1"
+        private const val KEY_BACKUP_API_2 = "gemini_backup_api_key_2"
+        private const val KEY_AUTO_ROTATE_KEYS = "auto_rotate_api_keys"
         private const val KEY_TEXT_MODEL = "gemini_text_model"
         private const val KEY_LIVE_MODEL = "gemini_live_model"
         private const val KEY_VOICE_NAME = "rajiya_voice_name"

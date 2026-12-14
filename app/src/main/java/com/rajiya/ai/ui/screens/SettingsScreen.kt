@@ -111,12 +111,17 @@ fun SettingsScreen(
     onToggleOwnerLicense: (String) -> Unit = {},
     onActivateLicense: (String) -> Unit = {},
     onToggleWakeWord: () -> Unit = {},
+    onSaveBackupApiKeys: (String, String) -> Unit = { _, _ -> },
+    onToggleAutoRotateKeys: (Boolean) -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var apiKeyInput by remember(uiState.savedApiKey) { mutableStateOf(uiState.savedApiKey) }
     var showKey by remember { mutableStateOf(false) }
+    var showBackupKeys by remember { mutableStateOf(false) }
+    var backupKey1Input by remember(uiState.backupApiKey1) { mutableStateOf(uiState.backupApiKey1) }
+    var backupKey2Input by remember(uiState.backupApiKey2) { mutableStateOf(uiState.backupApiKey2) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var hasOverlayPermission by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var orbActive by remember { mutableStateOf(FloatingOrbService.isRunning) }
@@ -325,7 +330,7 @@ fun SettingsScreen(
                             color = HudBorder
                         )
                         Text(
-                            text = "VER: 2.6.3",
+                            text = "VER: 2.6.4",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = InkSecondary,
@@ -787,6 +792,77 @@ fun SettingsScreen(
                                 fontSize = 12.sp,
                                 color = Color(0xFFFF6E6E)
                             )
+                        }
+
+                        HorizontalDivider(color = HudBorder.copy(alpha = 0.5f))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showBackupKeys = !showBackupKeys },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "BACKUP API KEYS (AUTO-ROTATE 429)",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ArcCyan
+                                )
+                                Text(
+                                    text = if (uiState.autoRotateKeysEnabled) "কোটা শেষ হলে অটো-সুইচ চালু" else "অটো-সুইচ বন্ধ",
+                                    fontSize = 11.sp,
+                                    color = InkSecondary
+                                )
+                            }
+                            Text(
+                                text = if (showBackupKeys) "▲" else "▼",
+                                fontSize = 12.sp,
+                                color = ArcCyan
+                            )
+                        }
+
+                        if (showBackupKeys) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Auto-Rotate on Quota (429)",
+                                    fontSize = 12.sp,
+                                    color = InkPrimary
+                                )
+                                Switch(
+                                    checked = uiState.autoRotateKeysEnabled,
+                                    onCheckedChange = onToggleAutoRotateKeys
+                                )
+                            }
+                            OutlinedTextField(
+                                value = backupKey1Input,
+                                onValueChange = { backupKey1Input = it },
+                                placeholder = { Text("Backup Key 1 (AIza...)", fontSize = 12.sp, color = InkSecondary) },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = backupKey2Input,
+                                onValueChange = { backupKey2Input = it },
+                                placeholder = { Text("Backup Key 2 (AIza...)", fontSize = 12.sp, color = InkSecondary) },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = { onSaveBackupApiKeys(backupKey1Input, backupKey2Input) },
+                                modifier = Modifier.fillMaxWidth().height(40.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = ArcCyan, contentColor = VoidBlack)
+                            ) {
+                                Text("Save Backup Keys", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
                         }
                     }
                 }

@@ -122,6 +122,8 @@ fun RajiyaNavGraph(
                     onToggleOwnerLicense = vm::toggleOwnerLicense,
                     onActivateLicense = vm::activateLicense,
                     onToggleWakeWord = vm::toggleWakeWord,
+                    onSaveBackupApiKeys = vm::saveBackupApiKeys,
+                    onToggleAutoRotateKeys = vm::toggleAutoRotateKeys,
                     onBack = onBack
                 )
             }
@@ -189,6 +191,8 @@ fun RajiyaNavGraph(
                     onSaveGithubToken = vm::saveGithubTokenFromStudio,
                     onOpenPreview = vm::openAppPreview,
                     onClosePreview = vm::closeAppPreview,
+                    onPublishWeb = vm::publishBuiltAppToWeb,
+                    onClearWebPublishStatus = vm::clearWebPublishStatus,
                     onDeleteApp = vm::deleteBuiltApp,
                     onBack = onBack
                 )
