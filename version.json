@@ -1,6 +1,6 @@
 {
-  "versionCode": 65,
-  "versionName": "2.6.5",
+  "versionCode": 66,
+  "versionName": "2.6.6",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "notes": "v2.6.5: Remote Kill-Switch License Guard in every generated app & custom APK, plus Delete button in Owner License Manager"
+  "notes": "v2.6.6: Telegram Auto-Report for member-built apps, Member GitHub Repo APK Auto-Setup, Pro Gaming Panel & SAGOR AI Clone / All-AI Builder"
 }

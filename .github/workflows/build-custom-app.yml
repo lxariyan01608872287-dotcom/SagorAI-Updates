@@ -132,6 +132,7 @@ jobs:
               f.write('''<?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <application
                   android:allowBackup="true"
                   android:icon="@mipmap/ic_launcher"
@@ -160,15 +161,35 @@ jobs:
           </resources>
           ''')
 
-          # Copy launcher icons from main repo
+          # Copy launcher icons from main repo or create fallback vector icon for member repos
           repo_res = os.path.join("app", "src", "main", "res")
-          for folder in ["mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi", "mipmap-anydpi-v26", "drawable-nodpi"]:
-              src_sub = os.path.join(repo_res, folder)
-              if os.path.exists(src_sub):
-                  shutil.copytree(src_sub, os.path.join(res_dir, folder), dirs_exist_ok=True)
-          bg_xml = os.path.join(repo_res, "values", "ic_launcher_bg.xml")
-          if os.path.exists(bg_xml):
-              shutil.copy2(bg_xml, os.path.join(values_dir, "ic_launcher_bg.xml"))
+          has_mipmap = os.path.exists(os.path.join(repo_res, "mipmap-mdpi"))
+          if has_mipmap:
+              for folder in ["mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi", "mipmap-anydpi-v26", "drawable-nodpi"]:
+                  src_sub = os.path.join(repo_res, folder)
+                  if os.path.exists(src_sub):
+                      shutil.copytree(src_sub, os.path.join(res_dir, folder), dirs_exist_ok=True)
+              bg_xml = os.path.join(repo_res, "values", "ic_launcher_bg.xml")
+              if os.path.exists(bg_xml):
+                  shutil.copy2(bg_xml, os.path.join(values_dir, "ic_launcher_bg.xml"))
+          else:
+              mipmap_any = os.path.join(res_dir, "mipmap-anydpi-v26")
+              drawable_dir = os.path.join(res_dir, "drawable")
+              os.makedirs(mipmap_any, exist_ok=True)
+              os.makedirs(drawable_dir, exist_ok=True)
+              with open(os.path.join(drawable_dir, "ic_sagor_fg.xml"), "w") as icf:
+                  icf.write("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#050A14" android:pathData="M0,0h108v108h-108z"/>
+    <path android:fillColor="#00E5FF" android:pathData="M54,24a30,30 0 1,0 0,60a30,30 0 1,0 0,-60zM54,34a20,20 0 1,1 0,40a20,20 0 1,1 0,-40z"/>
+    <path android:fillColor="#38BDF8" android:pathData="M54,42a12,12 0 1,0 0,24a12,12 0 1,0 0,-24z"/>
+</vector>""")
+              with open(os.path.join(mipmap_any, "ic_launcher.xml"), "w") as icm:
+                  icm.write("""<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_sagor_fg"/>
+    <foreground android:drawable="@drawable/ic_sagor_fg"/>
+</adaptive-icon>""")
 
           # Copy generated HTML
           shutil.copy2(os.path.join("custom_apps", slug, "index.html"), os.path.join(assets_dir, "index.html"))
@@ -189,6 +210,7 @@ jobs:
           import android.os.Looper
           import android.view.Gravity
           import android.view.View
+          import android.webkit.PermissionRequest
           import android.webkit.URLUtil
           import android.webkit.ValueCallback
           import android.webkit.WebChromeClient
@@ -303,6 +325,9 @@ jobs:
                       settings.databaseEnabled = true
                       webViewClient = WebViewClient()
                       webChromeClient = object : WebChromeClient() {
+                          override fun onPermissionRequest(request: PermissionRequest?) {
+                              request?.grant(request.resources)
+                          }
                           override fun onShowFileChooser(
                               webView: WebView?,
                               filePathCallback: ValueCallback<Array<Uri>>?,

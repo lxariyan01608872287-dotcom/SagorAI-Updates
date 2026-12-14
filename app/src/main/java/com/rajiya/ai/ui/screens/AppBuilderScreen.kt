@@ -83,6 +83,7 @@ fun AppBuilderScreen(
     onInstallReadyApk: (String) -> Unit,
     onClearApkStatus: () -> Unit,
     onSaveGithubToken: (String) -> Unit,
+    onSaveGithubConfig: (String, String) -> Unit = { tk, _ -> onSaveGithubToken(tk) },
     onOpenPreview: (BuiltAppItem) -> Unit,
     onClosePreview: () -> Unit,
     onPublishWeb: (BuiltAppItem) -> Unit = {},
@@ -94,6 +95,8 @@ fun AppBuilderScreen(
     val clipboard = LocalClipboardManager.current
     var promptDraft by remember { mutableStateOf("") }
     var ghTokenDraft by remember { mutableStateOf("") }
+    var ghRepoDraft by remember(uiState.customBuildRepo) { mutableStateOf(uiState.customBuildRepo) }
+    var showGithubConfig by remember { mutableStateOf(false) }
     var showCodeView by remember { mutableStateOf(false) }
 
     val previewItem = uiState.activePreviewApp
@@ -372,30 +375,47 @@ fun AppBuilderScreen(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = ArcCyan)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = ArcCyan)
+                        }
+                        Column {
+                            Text(
+                                text = "APP & APK STUDIO",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.2.sp,
+                                color = ArcCyan
+                            )
+                            Text(
+                                text = "AI, Bots, Gaming Panels & Installable .APKs",
+                                fontSize = 11.sp,
+                                color = InkSecondary
+                            )
+                        }
                     }
-                    Column {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (uiState.ownerGithubTokenSaved) EmeraldReady.copy(alpha = 0.14f) else Color(0xFF1A1405),
+                        border = BorderStroke(1.dp, if (uiState.ownerGithubTokenSaved) EmeraldReady.copy(alpha = 0.7f) else AmberAlert),
+                        modifier = Modifier.clickable { showGithubConfig = !showGithubConfig }
+                    ) {
                         Text(
-                            text = "APP & APK STUDIO",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.2.sp,
-                            color = ArcCyan
-                        )
-                        Text(
-                            text = "Build Apps, Platforms & Installable .APK Files",
-                            fontSize = 11.sp,
-                            color = InkSecondary
+                            text = if (uiState.ownerGithubTokenSaved) "⚙️ GitHub ✓" else "🔑 GitHub",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (uiState.ownerGithubTokenSaved) EmeraldReady else AmberAlert,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
                 }
 
                 Spacer(Modifier.height(8.dp))
 
-                if (!uiState.ownerGithubTokenSaved) {
+                if (!uiState.ownerGithubTokenSaved || showGithubConfig) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = Color(0xFF1A1405),
@@ -407,21 +427,41 @@ fun AppBuilderScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "🔑 সরাসরি .APK বিল্ড ও ইনস্টল চালু করতে GitHub Token একবার সেভ করুন:",
+                                text = "🔑 .APK বিল্ড করতে GitHub Token ও মেম্বার Repo সেট করুন:",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AmberAlert
+                            )
+                            OutlinedTextField(
+                                value = ghTokenDraft,
+                                onValueChange = { ghTokenDraft = it },
+                                placeholder = {
+                                    Text(
+                                        if (uiState.ownerGithubTokenSaved) "নতুন ghp_... (পরিবর্তন না করলে ফাঁকা রাখুন)" else "ghp_... (repo + workflow পারমিশন)",
+                                        fontSize = 11.sp,
+                                        color = InkSecondary
+                                    )
+                                },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = AmberAlert,
+                                    unfocusedBorderColor = HudBorder,
+                                    focusedTextColor = InkPrimary,
+                                    unfocusedTextColor = InkPrimary
+                                )
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 OutlinedTextField(
-                                    value = ghTokenDraft,
-                                    onValueChange = { ghTokenDraft = it },
-                                    placeholder = { Text("ghp_...", fontSize = 11.sp, color = InkSecondary) },
+                                    value = ghRepoDraft,
+                                    onValueChange = { ghRepoDraft = it },
+                                    placeholder = { Text("মেম্বার Repo: username/my-apps (ওনার হলে ফাঁকা)", fontSize = 11.sp, color = InkSecondary) },
                                     singleLine = true,
-                                    visualTransformation = PasswordVisualTransformation(),
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(10.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
@@ -433,12 +473,11 @@ fun AppBuilderScreen(
                                 )
                                 Button(
                                     onClick = {
-                                        if (ghTokenDraft.isNotBlank()) {
-                                            onSaveGithubToken(ghTokenDraft)
-                                            ghTokenDraft = ""
-                                        }
+                                        onSaveGithubConfig(ghTokenDraft, ghRepoDraft)
+                                        ghTokenDraft = ""
+                                        showGithubConfig = false
                                     },
-                                    enabled = ghTokenDraft.isNotBlank(),
+                                    enabled = ghTokenDraft.isNotBlank() || uiState.ownerGithubTokenSaved,
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = AmberAlert,
@@ -449,6 +488,23 @@ fun AppBuilderScreen(
                                 }
                             }
                         }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                if (uiState.lastExecutedAction.startsWith("Build failed", ignoreCase = true)) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF2B0B0E),
+                        border = BorderStroke(1.dp, Color(0xFFFF5252).copy(alpha = 0.8f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "⚠️ ${uiState.lastExecutedAction}",
+                            fontSize = 11.sp,
+                            color = Color(0xFFFF8A8A),
+                            modifier = Modifier.padding(10.dp)
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -479,7 +535,7 @@ fun AppBuilderScreen(
                             onValueChange = { promptDraft = it },
                             placeholder = {
                                 Text(
-                                    "যেমন: একটি ই-কমার্স শপ বা স্টুডেন্ট পোর্টাল প্লাটফর্ম বানাও...",
+                                    "যেমন: গেমিং প্যানেল, সাগর AI-এর মতো ভয়েস AI, টেলিগ্রাম/ডিসকর্ড বট বা অ্যাপ বানাও...",
                                     fontSize = 12.sp,
                                     color = InkSecondary
                                 )
@@ -502,6 +558,10 @@ fun AppBuilderScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             listOf(
+                                "🤖 SAGOR AI Clone (Voice+Chat)" to "Build a standalone Jarvis/SAGOR AI-style Holographic Voice & Chat AI web app with an animated glowing cyber Voice Orb, Web Speech API microphone input (Bangla bn-BD and English en-US) + speechSynthesis TTS voice output, a built-in Settings modal to save the user's Gemini API Key in localStorage and call Gemini generateContent API directly, custom AI Name & Persona selector, and persistent chat history.",
+                                "🧠 All-AI Studio (Custom AI)" to "Build an All-in-One Custom AI Studio platform where users can switch between or create any type of AI assistant: Coding AI, Study & Exam Tutor AI, Business & Marketing AI, Health & Fitness Advisor AI, Content Writer AI, or Custom Persona AI, powered by Gemini API (with API key saved in localStorage), voice input/output, and prompt presets.",
+                                "🤖 Bot Builder (TG/Discord/WA)" to "Build a complete Multi-Platform Bot Builder & Control Studio for Telegram Bots, Discord Bots, WhatsApp Auto-Reply Bots, Customer Support Bots, and Trading Alert Bots — featuring a custom command & auto-reply builder (/start, /help, /menu, custom triggers), a live interactive Bot Chat Simulator, a real Telegram Bot API live message tester (using api.telegram.org/bot<TOKEN>/sendMessage), and 1-click Copy/Export of ready-to-run Python and Node.js bot code.",
+                                "🎮 Pro Gaming Panel" to "Build a futuristic neon Cyber Gaming Control Panel (Pro Gaming HUD) with real-time simulated FPS/Ping/Temp gauges, Sensitivity & DPI Pro Calculator (Free Fire, PUBG, CODM, Valorant presets), interactive SVG Custom Crosshair Designer, Game Mode Booster toggles, HUD layout preset saver in localStorage, and Scrim/Clan leaderboard tracker.",
                                 "🏪 Play Store (App Store)" to "Build a Play Store-style Public App Store (SAGOR STORE) where the public can search, filter, and download APKs from GitHub store_apps.json, and the Owner can unlock with an Owner Master Key + GitHub Token to upload real .apk files to GitHub Releases.",
                                 "🛒 E-Commerce Shop" to "Build a modern dark-themed E-Commerce shopping platform with product cards, add to cart, quantity controls, and checkout summary.",
                                 "📊 Business Dashboard" to "Build an interactive SaaS business analytics dashboard platform with KPI cards, revenue chart, recent orders table, and dark mode UI.",

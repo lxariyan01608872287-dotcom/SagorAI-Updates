@@ -117,6 +117,9 @@ fun SettingsScreen(
     onToggleWakeWord: () -> Unit = {},
     onSaveBackupApiKeys: (String, String) -> Unit = { _, _ -> },
     onToggleAutoRotateKeys: (Boolean) -> Unit = {},
+    onSaveTelegramConfig: (String, String) -> Unit = { _, _ -> },
+    onTestTelegramReport: (String, String) -> Unit = { _, _ -> },
+    onSyncTelegramToCloud: (String, String) -> Unit = { _, _ -> },
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -132,6 +135,8 @@ fun SettingsScreen(
     var verTapCount by remember { mutableStateOf(0) }
     var showOwnerUnlockDialog by remember { mutableStateOf(false) }
     var ownerKeyDraft by remember { mutableStateOf("") }
+    var tgBotTokenDraft by remember(uiState.telegramBotToken) { mutableStateOf(uiState.telegramBotToken) }
+    var tgChatIdDraft by remember(uiState.telegramChatId) { mutableStateOf(uiState.telegramChatId) }
     var accessibilityEnabled by remember { mutableStateOf(RajiyaAccessibilityService.isEnabled()) }
     var notifAccessEnabled by remember { mutableStateOf(RajiyaNotificationListenerService.isEnabled(context)) }
     var contactsCallGranted by remember {
@@ -683,6 +688,97 @@ fun SettingsScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                // Owner Telegram Auto-Report Card
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = HudSurface.copy(alpha = 0.92f),
+                    border = BorderStroke(1.dp, EmeraldReady.copy(alpha = 0.6f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "📲 TELEGRAM AUTO-REPORT (OWNER INBOX)",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.2.sp,
+                            color = EmeraldReady
+                        )
+                        Text(
+                            text = "মেম্বাররা কোনো অ্যাপ তৈরি করলে সাথে সাথে আপনার Telegram-এ HTML ফাইল ও বিস্তারিত চলে আসবে।",
+                            fontSize = 11.sp,
+                            color = InkSecondary
+                        )
+                        OutlinedTextField(
+                            value = tgBotTokenDraft,
+                            onValueChange = { tgBotTokenDraft = it },
+                            placeholder = { Text("Bot Token (@BotFather থেকে)", fontSize = 11.sp, color = InkSecondary) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = EmeraldReady,
+                                unfocusedBorderColor = HudBorder,
+                                focusedTextColor = InkPrimary,
+                                unfocusedTextColor = InkPrimary
+                            )
+                        )
+                        OutlinedTextField(
+                            value = tgChatIdDraft,
+                            onValueChange = { tgChatIdDraft = it },
+                            placeholder = { Text("Telegram Chat ID (যেমন: 123456789)", fontSize = 11.sp, color = InkSecondary) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = EmeraldReady,
+                                unfocusedBorderColor = HudBorder,
+                                focusedTextColor = InkPrimary,
+                                unfocusedTextColor = InkPrimary
+                            )
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { onSaveTelegramConfig(tgBotTokenDraft, tgChatIdDraft) },
+                                enabled = !uiState.isTelegramSyncing,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, ArcCyan)
+                            ) {
+                                Text("Save", fontSize = 11.sp, color = ArcCyan)
+                            }
+                            OutlinedButton(
+                                onClick = { onTestTelegramReport(tgBotTokenDraft, tgChatIdDraft) },
+                                enabled = !uiState.isTelegramSyncing,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, AmberAlert)
+                            ) {
+                                Text("Test", fontSize = 11.sp, color = AmberAlert)
+                            }
+                            Button(
+                                onClick = { onSyncTelegramToCloud(tgBotTokenDraft, tgChatIdDraft) },
+                                enabled = !uiState.isTelegramSyncing,
+                                modifier = Modifier.weight(1.3f),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldReady, contentColor = VoidBlack)
+                            ) {
+                                Text("☁️ Cloud Sync", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (uiState.telegramStatus.isNotBlank()) {
+                            Text(
+                                text = uiState.telegramStatus,
+                                fontSize = 11.sp,
+                                color = ArcCyan
+                            )
                         }
                     }
                 }

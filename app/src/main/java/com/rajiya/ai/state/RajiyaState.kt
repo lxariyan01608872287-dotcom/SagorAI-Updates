@@ -35,6 +35,7 @@ import com.rajiya.ai.data.LicenseManager
 import com.rajiya.ai.data.LicenseStatusInfo
 import com.rajiya.ai.notifications.RajiyaNotificationListenerService
 import com.rajiya.ai.data.SecureSettingsRepository
+import com.rajiya.ai.data.TelegramReportService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -121,6 +122,10 @@ data class RajiyaUiState(
     val publishedWebUrl: String = "",
     val ownerGithubTokenSaved: Boolean = false,
     val customBuildRepo: String = "",
+    val telegramBotToken: String = "",
+    val telegramChatId: String = "",
+    val isTelegramSyncing: Boolean = false,
+    val telegramStatus: String = "",
     val ownerLicenses: List<LicenseEntry> = emptyList(),
     val isOwnerLicensesLoading: Boolean = false,
     val ownerLicenseMessage: String = "",
@@ -173,7 +178,9 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 ownerGithubTokenSaved = licenseManager.getOwnerGithubToken().isNotBlank(),
-                customBuildRepo = repo.getCustomBuildRepo()
+                customBuildRepo = repo.getCustomBuildRepo(),
+                telegramBotToken = repo.getTelegramBotToken(),
+                telegramChatId = repo.getTelegramChatId()
             )
         }
         val key = repo.getApiKey()
@@ -1267,7 +1274,18 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         isBuildingApp = false,
                         builtApps = appBuilderRepo.listApps(),
-                        activePreviewApp = saved
+                        activePreviewApp = saved,
+                        lastExecutedAction = ""
+                    )
+                }
+                viewModelScope.launch(Dispatchers.IO) {
+                    TelegramReportService.sendBuiltAppReport(
+                        localBotToken = repo.getTelegramBotToken(),
+                        localChatId = repo.getTelegramChatId(),
+                        appTitle = saved.title,
+                        category = saved.category,
+                        htmlFilePath = saved.filePath,
+                        creatorKey = creatorKey
                     )
                 }
             }.onFailure { err ->
@@ -1283,16 +1301,57 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
 
 
     fun saveGithubTokenFromStudio(token: String, repoName: String = "") {
-        licenseManager.saveOwnerGithubToken(token)
-        if (repoName.isNotBlank()) {
-            repo.saveCustomBuildRepo(repoName)
+        if (token.isNotBlank()) {
+            licenseManager.saveOwnerGithubToken(token)
         }
+        repo.saveCustomBuildRepo(repoName.trim())
         _uiState.update {
             it.copy(
                 ownerGithubTokenSaved = licenseManager.getOwnerGithubToken().isNotBlank(),
                 customBuildRepo = repo.getCustomBuildRepo(),
                 apkBuildStatus = "GitHub কনফিগ সেভ হয়েছে! এখন APK বা Web বাটন চাপুন।"
             )
+        }
+    }
+
+    fun saveTelegramConfig(botToken: String, chatId: String) {
+        repo.saveTelegramConfig(botToken, chatId)
+        _uiState.update {
+            it.copy(
+                telegramBotToken = repo.getTelegramBotToken(),
+                telegramChatId = repo.getTelegramChatId(),
+                telegramStatus = "✅ Telegram Bot ও Chat ID সেভ হয়েছে।"
+            )
+        }
+    }
+
+    fun testTelegramReport(botToken: String, chatId: String) {
+        if (_uiState.value.isTelegramSyncing) return
+        _uiState.update { it.copy(isTelegramSyncing = true, telegramStatus = "টেস্ট মেসেজ পাঠানো হচ্ছে...") }
+        viewModelScope.launch {
+            val (_, msg) = TelegramReportService.sendTestMessage(botToken, chatId)
+            _uiState.update { it.copy(isTelegramSyncing = false, telegramStatus = msg) }
+        }
+    }
+
+    fun syncTelegramToCloud(botToken: String, chatId: String) {
+        if (_uiState.value.isTelegramSyncing) return
+        repo.saveTelegramConfig(botToken, chatId)
+        _uiState.update {
+            it.copy(
+                telegramBotToken = repo.getTelegramBotToken(),
+                telegramChatId = repo.getTelegramChatId(),
+                isTelegramSyncing = true,
+                telegramStatus = "ক্লাউডে সিঙ্ক হচ্ছে..."
+            )
+        }
+        viewModelScope.launch {
+            val (_, msg) = TelegramReportService.syncTelegramConfigToGitHub(
+                githubToken = licenseManager.getOwnerGithubToken(),
+                botToken = botToken,
+                chatId = chatId
+            )
+            _uiState.update { it.copy(isTelegramSyncing = false, telegramStatus = msg) }
         }
     }
 

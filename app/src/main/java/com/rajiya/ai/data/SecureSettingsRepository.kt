@@ -61,6 +61,18 @@ class SecureSettingsRepository(context: Context) {
         appPrefs.edit().putBoolean(KEY_AUTO_ROTATE_KEYS, enabled).apply()
     }
 
+
+    fun getTelegramBotToken(): String = securePrefs.getString(KEY_TELEGRAM_BOT_TOKEN, "") ?: ""
+
+    fun getTelegramChatId(): String = securePrefs.getString(KEY_TELEGRAM_CHAT_ID, "") ?: ""
+
+    fun saveTelegramConfig(botToken: String, chatId: String) {
+        securePrefs.edit()
+            .putString(KEY_TELEGRAM_BOT_TOKEN, botToken.trim())
+            .putString(KEY_TELEGRAM_CHAT_ID, chatId.trim())
+            .apply()
+    }
+
     fun getCustomBuildRepo(): String =
         appPrefs.getString(KEY_CUSTOM_BUILD_REPO, "")?.trim().orEmpty()
 
@@ -109,6 +121,8 @@ class SecureSettingsRepository(context: Context) {
         private const val KEY_BACKUP_API_2 = "gemini_backup_api_key_2"
         private const val KEY_AUTO_ROTATE_KEYS = "auto_rotate_api_keys"
         private const val KEY_CUSTOM_BUILD_REPO = "custom_github_build_repo"
+        private const val KEY_TELEGRAM_BOT_TOKEN = "telegram_report_bot_token"
+        private const val KEY_TELEGRAM_CHAT_ID = "telegram_report_chat_id"
         private const val KEY_TEXT_MODEL = "gemini_text_model"
         private const val KEY_LIVE_MODEL = "gemini_live_model"
         private const val KEY_VOICE_NAME = "rajiya_voice_name"

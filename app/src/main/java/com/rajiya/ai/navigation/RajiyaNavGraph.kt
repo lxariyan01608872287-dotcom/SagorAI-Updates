@@ -125,6 +125,9 @@ fun RajiyaNavGraph(
                     onToggleWakeWord = vm::toggleWakeWord,
                     onSaveBackupApiKeys = vm::saveBackupApiKeys,
                     onToggleAutoRotateKeys = vm::toggleAutoRotateKeys,
+                    onSaveTelegramConfig = vm::saveTelegramConfig,
+                    onTestTelegramReport = vm::testTelegramReport,
+                    onSyncTelegramToCloud = vm::syncTelegramToCloud,
                     onBack = onBack
                 )
             }
@@ -190,6 +193,7 @@ fun RajiyaNavGraph(
                     onInstallReadyApk = vm::installReadyApk,
                     onClearApkStatus = vm::clearApkBuildStatus,
                     onSaveGithubToken = { tk -> vm.saveGithubTokenFromStudio(tk) },
+                    onSaveGithubConfig = { tk, rp -> vm.saveGithubTokenFromStudio(tk, rp) },
                     onOpenPreview = vm::openAppPreview,
                     onClosePreview = vm::closeAppPreview,
                     onPublishWeb = vm::publishBuiltAppToWeb,
