@@ -120,11 +120,9 @@ class AppBuilderRepository(private val context: Context) {
 </script>
 """.trimIndent()
         return if (htmlCode.contains("</body>", ignoreCase = true)) {
-            htmlCode.replace("</body>", "$guardScript
-</body>", ignoreCase = true)
+            htmlCode.replace("</body>", "$guardScript\n</body>", ignoreCase = true)
         } else {
-            "$htmlCode
-$guardScript"
+            "$htmlCode\n$guardScript"
         }
     }
 
