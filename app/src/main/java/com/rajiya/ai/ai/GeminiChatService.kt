@@ -134,7 +134,13 @@ object GeminiChatService {
                 )
             }
             if (looksLikeImageEditOrGenRequest(userMessage, hasCurrentOrRecentImage)) {
-                val targetImageB64 = imageBase64 ?: recentHistoryImageB64
+                val qLower = userMessage.lowercase()
+                val refersToExistingPhoto = listOf(
+                    "এডিট", "edit", "বদল", "পরিবর্তন", "ব্যাকগ্রাউন্ড", "background",
+                    "পোশাক", "জ্যাকেট", "শার্ট", "পাঞ্জাবি", "এই ছবি", "ছবিটা", "ছবিটি",
+                    "change", "remove", "replace", "enhance", "modify", "আগের ছবি"
+                ).any { qLower.contains(it) }
+                val targetImageB64 = imageBase64 ?: if (refersToExistingPhoto) recentHistoryImageB64 else null
                 return@withContext editOrGenerateImage(
                     apiKey = trimmedKey,
                     userPrompt = userMessage,

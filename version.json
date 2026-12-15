@@ -1,6 +1,6 @@
 {
-  "versionCode": 74,
-  "versionName": "2.7.4",
+  "versionCode": 75,
+  "versionName": "2.7.5",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "notes": "v2.7.4: Fix Backup API Key Rotation for Image Edit, Add Gemini Image Fallback Model, and Fix Custom App Workflow YAML"
+  "notes": "v2.7.5: Fix new image/flower generation so it does not reuse previous chat photos and always uses 100% free Pollinations AI"
 }
