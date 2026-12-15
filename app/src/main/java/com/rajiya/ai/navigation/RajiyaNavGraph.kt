@@ -107,7 +107,17 @@ fun RajiyaNavGraph(
             composable(RajiyaRoute.HOME.path) {
                 HomeScreen(
                     uiState = uiState,
-                    onOpenVoice = { navController.navigateSingle(RajiyaRoute.VOICE_ASSISTANT) },
+                    onOpenVoice = {
+                        val isVipOrOwner = uiState.isLicensed || uiState.licenseStatus.isMaster
+                        AdManager.showRewardedAdIfRequired(
+                            activity = navActivity,
+                            isVipOrOwner = isVipOrOwner,
+                            adsEnabled = uiState.adsForFreeUsersEnabled,
+                            unitId = uiState.adMobRewardedUnitId
+                        ) {
+                            navController.navigateSingle(RajiyaRoute.VOICE_ASSISTANT)
+                        }
+                    },
                     onOpenChat = { navController.navigateSingle(RajiyaRoute.CHAT) },
                     onOpenSettings = {
                         vm.clearSettingsMessages()

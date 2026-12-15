@@ -581,12 +581,18 @@ object GeminiChatService {
             )
             if (res is ChatApiResult.Failure) {
                 lastFailure = res
-                if (res.errorMessage.contains("unavailable", ignoreCase = true) ||
-                    res.errorMessage.contains("404", ignoreCase = true)
+                val msg = res.errorMessage
+                if (msg.contains("429") || msg.contains("quota", ignoreCase = true) ||
+                    msg.contains("rate limit", ignoreCase = true) || msg.contains("resource_exhausted", ignoreCase = true)
+                ) {
+                    break
+                }
+                if (msg.contains("unavailable", ignoreCase = true) ||
+                    msg.contains("404", ignoreCase = true)
                 ) {
                     continue
                 }
-                return res
+                continue
             }
 
             val root = JSONObject((res as ChatApiResult.Success).reply)

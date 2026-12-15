@@ -1,6 +1,6 @@
 {
-  "versionCode": 71,
-  "versionName": "2.7.1",
+  "versionCode": 72,
+  "versionName": "2.7.2",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "notes": "v2.7.1: Custom Gallery Wallpaper & Theme Selector, Per-Page Colorful Themes, Free Image/Logo Gen & HF Edit, and Owner AdMob Income System"
+  "notes": "v2.7.2: Theme & Gallery Wallpaper UI in Settings, Free Image/Logo Gen 429 Fallback Fix, and AdMob Rewarded Ad + Promo Trigger"
 }

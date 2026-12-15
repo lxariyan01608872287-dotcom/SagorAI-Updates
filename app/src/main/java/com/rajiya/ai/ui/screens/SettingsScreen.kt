@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.rajiya.ai.data.AdManager
 import com.rajiya.ai.data.SecureSettingsRepository
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1078,6 +1079,21 @@ fun SettingsScreen(
                                     Text("Save Ad Config", fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                 }
                             }
+                            OutlinedButton(
+                                onClick = {
+                                    AdManager.showRewardedAdIfRequired(
+                                        activity = context as? android.app.Activity,
+                                        isVipOrOwner = false,
+                                        adsEnabled = true,
+                                        unitId = adUnitInput
+                                    ) {}
+                                },
+                                modifier = Modifier.fillMaxWidth().height(36.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, AmberAlert.copy(alpha = 0.65f))
+                            ) {
+                                Text("Test Ad / Promo Preview", fontSize = 11.sp, color = AmberAlert, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -1164,6 +1180,88 @@ fun SettingsScreen(
                         )
                     ) {
                         TelegramLogoIcon(iconSize = 26)
+                    }
+                }
+
+                HudCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    accentColor = ArcCyan
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "THEME & GALLERY WALLPAPER",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ArcCyan,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "নিজের পছন্দমতো থিম কালার বা গ্যালারির ছবি ওয়ালপেপার হিসেবে সেট করুন",
+                            fontSize = 11.sp,
+                            color = InkSecondary
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf("AUTO", "ROYAL_AURORA", "OCEAN_NEON", "CRIMSON_GOLD").forEach { mode ->
+                                val selected = uiState.themeMode.equals(mode, ignoreCase = true)
+                                val shortLabel = when (mode) {
+                                    "ROYAL_AURORA" -> "AURORA"
+                                    "OCEAN_NEON" -> "OCEAN"
+                                    "CRIMSON_GOLD" -> "GOLD"
+                                    else -> "AUTO"
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { onSaveThemeMode(mode) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (selected) ArcCyan.copy(alpha = 0.22f) else VoidBlack.copy(alpha = 0.45f),
+                                    border = BorderStroke(1.dp, if (selected) ArcCyan else HudBorder)
+                                ) {
+                                    Text(
+                                        text = shortLabel,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) ArcCyan else InkSecondary,
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { wallpaperPicker.launch("image/*") },
+                                modifier = Modifier.weight(1f).height(40.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = ArcCyan, contentColor = VoidBlack)
+                            ) {
+                                Text("Gallery Wallpaper", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
+                            OutlinedButton(
+                                onClick = { onClearWallpaper() },
+                                modifier = Modifier.height(40.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, HudBorder)
+                            ) {
+                                Text("Default", fontSize = 11.sp, color = InkPrimary)
+                            }
+                        }
+                        if (uiState.customWallpaperPath.isNotBlank()) {
+                            Text(
+                                text = "Custom Gallery Wallpaper Active",
+                                fontSize = 11.sp,
+                                color = EmeraldReady,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
 
