@@ -1183,9 +1183,11 @@ fun SettingsScreen(
                     }
                 }
 
-                HudCard(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    accentColor = ArcCyan
+                    shape = RoundedCornerShape(16.dp),
+                    color = HudSurface.copy(alpha = 0.85f),
+                    border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.45f))
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
