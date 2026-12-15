@@ -11,8 +11,8 @@ android {
         applicationId = "com.rajiya.ai"
         minSdk = 26
         targetSdk = 34
-        versionCode = 70
-        versionName = "2.7.0"
+        versionCode = 71
+        versionName = "2.7.1"
     }
 
     buildTypes {
@@ -57,5 +57,6 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.android.gms:play-services-ads:23.3.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

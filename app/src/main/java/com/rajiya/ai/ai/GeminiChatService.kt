@@ -897,7 +897,7 @@ object GeminiChatService {
             val encoded = URLEncoder.encode(prompt.take(360), "UTF-8")
             val seed = (System.currentTimeMillis() % 100000L).toInt()
             val urlStr = "https://image.pollinations.ai/prompt/$encoded?width=1024&height=1024&model=flux&nologo=true&seed=$seed"
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            val conn = (URL(urlStr).openConnection() as HttpsURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 25000
                 readTimeout = 45000
@@ -928,7 +928,7 @@ object GeminiChatService {
     private fun callHuggingFaceTextToImage(hfToken: String, prompt: String): ChatApiResult {
         return try {
             val urlStr = "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell"
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            val conn = (URL(urlStr).openConnection() as HttpsURLConnection).apply {
                 requestMethod = "POST"
                 doOutput = true
                 connectTimeout = 25000
@@ -966,7 +966,7 @@ object GeminiChatService {
         for (model in models) {
             try {
                 val urlStr = "https://router.huggingface.co/hf-inference/models/$model"
-                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                val conn = (URL(urlStr).openConnection() as HttpsURLConnection).apply {
                     requestMethod = "POST"
                     doOutput = true
                     connectTimeout = 25000

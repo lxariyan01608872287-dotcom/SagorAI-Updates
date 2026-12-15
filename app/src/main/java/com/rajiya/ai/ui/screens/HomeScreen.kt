@@ -62,6 +62,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.rajiya.ai.overlay.FloatingOrbService
 import com.rajiya.ai.state.AiConnectionStatus
 import com.rajiya.ai.state.RajiyaUiState
+import com.rajiya.ai.ui.components.BackdropTheme
 import com.rajiya.ai.ui.components.JarvisBackdrop
 import com.rajiya.ai.ui.components.premierGlow
 import com.rajiya.ai.ui.components.premierGlowCircle
@@ -104,7 +105,7 @@ fun HomeScreen(
         }
     }
 
-    JarvisBackdrop {
+    JarvisBackdrop(theme = BackdropTheme.ROYAL_AURORA) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

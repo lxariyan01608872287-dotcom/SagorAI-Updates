@@ -10,6 +10,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.rajiya.ai.ui.components.LocalBackdropConfig
+import com.rajiya.ai.ui.components.BackdropConfig
+import com.rajiya.ai.data.AdManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import android.app.Activity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -85,6 +91,14 @@ fun RajiyaNavGraph(
         return
     }
 
+    val navContext = LocalContext.current
+    val navActivity = navContext as? Activity
+    CompositionLocalProvider(
+        LocalBackdropConfig provides BackdropConfig(
+            themeMode = uiState.themeMode,
+            customWallpaperPath = uiState.customWallpaperPath
+        )
+    ) {
     Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
@@ -125,6 +139,10 @@ fun RajiyaNavGraph(
                     onToggleWakeWord = vm::toggleWakeWord,
                     onSaveBackupApiKeys = vm::saveBackupApiKeys,
                     onSaveHfToken = vm::saveHfToken,
+                    onSaveThemeMode = vm::saveThemeMode,
+                    onPickGalleryWallpaper = vm::setCustomWallpaperFromUri,
+                    onClearWallpaper = vm::clearCustomWallpaper,
+                    onSaveAdMobConfig = vm::saveAdMobConfig,
                     onToggleAutoRotateKeys = vm::toggleAutoRotateKeys,
                     onSaveTelegramConfig = vm::saveTelegramConfig,
                     onTestTelegramReport = vm::testTelegramReport,
@@ -228,5 +246,6 @@ fun RajiyaNavGraph(
                 )
             }
         }
+    }
     }
 }

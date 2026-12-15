@@ -87,6 +87,7 @@ import com.rajiya.ai.audio.ChatTtsManager
 import com.rajiya.ai.data.ChatMessage
 import com.rajiya.ai.data.ImageUtils
 import com.rajiya.ai.state.RajiyaUiState
+import com.rajiya.ai.ui.components.BackdropTheme
 import com.rajiya.ai.ui.components.JarvisBackdrop
 import com.rajiya.ai.ui.components.premierGlow
 import com.rajiya.ai.ui.components.premierGlowCircle
@@ -202,7 +203,7 @@ fun ChatScreen(
     val hasAttachedImage = selectedImageUri != null || capturedBitmap != null
     val canSend = (inputText.isNotBlank() || hasAttachedImage) && !uiState.isChatLoading
 
-    JarvisBackdrop {
+    JarvisBackdrop(theme = BackdropTheme.OCEAN_NEON) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

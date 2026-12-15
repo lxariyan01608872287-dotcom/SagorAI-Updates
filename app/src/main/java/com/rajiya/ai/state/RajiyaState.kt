@@ -73,6 +73,10 @@ data class RajiyaUiState(
     val backupApiKey1: String = "",
     val backupApiKey2: String = "",
     val hfToken: String = "",
+    val themeMode: String = "AUTO",
+    val customWallpaperPath: String = "",
+    val adMobRewardedUnitId: String = "",
+    val adsForFreeUsersEnabled: Boolean = false,
     val autoRotateKeysEnabled: Boolean = true,
     val selectedModel: String = SecureSettingsRepository.DEFAULT_MODEL,
     val availableModels: List<String> = listOf(
@@ -922,6 +926,10 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 useWebSearch = state.isWebSearchEnabled,
                 memoryContext = memoryRepo.buildMemoryContextForPrompt(),
                 hfToken = settingsRepo.getHfToken(),
+                themeMode = settingsRepo.getThemeMode(),
+                customWallpaperPath = settingsRepo.getCustomWallpaperPath(),
+                adMobRewardedUnitId = settingsRepo.getAdMobRewardedUnitId(),
+                adsForFreeUsersEnabled = settingsRepo.isAdsForFreeUsersEnabled(),
                 onExecuteAction = { name, args ->
                     withContext(Dispatchers.Main) {
                         val outcome = deviceActions.execute(name, args)
@@ -1057,6 +1065,50 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // --- Settings & API Config ---
+
+    fun saveThemeMode(mode: String) {
+        val clean = mode.trim().ifBlank { "AUTO" }
+        settingsRepo.saveThemeMode(clean)
+        _uiState.update { it.copy(themeMode = clean, statusText = "Theme updated: $clean") }
+    }
+
+    fun setCustomWallpaperFromUri(uri: android.net.Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val saved = runCatching {
+                val ctx = getApplication<Application>()
+                val outFile = java.io.File(ctx.filesDir, "custom_wallpaper_${System.currentTimeMillis()}.jpg")
+                ctx.filesDir.listFiles()?.filter { it.name.startsWith("custom_wallpaper_") }?.forEach { it.delete() }
+                ctx.contentResolver.openInputStream(uri)?.use { input ->
+                    java.io.FileOutputStream(outFile).use { output -> input.copyTo(output) }
+                }
+                outFile.absolutePath
+            }.getOrNull()
+            if (!saved.isNullOrBlank()) {
+                settingsRepo.saveCustomWallpaperPath(saved)
+                _uiState.update { it.copy(customWallpaperPath = saved, statusText = "Gallery wallpaper applied!") }
+            }
+        }
+    }
+
+    fun clearCustomWallpaper() {
+        val ctx = getApplication<Application>()
+        ctx.filesDir.listFiles()?.filter { it.name.startsWith("custom_wallpaper_") }?.forEach { it.delete() }
+        settingsRepo.saveCustomWallpaperPath("")
+        _uiState.update { it.copy(customWallpaperPath = "", statusText = "Default theme restored.") }
+    }
+
+    fun saveAdMobConfig(unitId: String, enabled: Boolean) {
+        val clean = unitId.trim()
+        settingsRepo.saveAdMobRewardedUnitId(clean)
+        settingsRepo.setAdsForFreeUsersEnabled(enabled)
+        _uiState.update {
+            it.copy(
+                adMobRewardedUnitId = clean,
+                adsForFreeUsersEnabled = enabled,
+                statusText = if (enabled) "Owner AdMob monetization enabled!" else "AdMob ads disabled."
+            )
+        }
+    }
 
     fun saveHfToken(token: String) {
         val clean = token.trim()
