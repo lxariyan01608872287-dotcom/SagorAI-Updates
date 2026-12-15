@@ -15,8 +15,21 @@ android {
         versionName = "2.7.1"
     }
 
+    signingConfigs {
+        create("sagor") {
+            storeFile = file("sagor-signing.jks")
+            storePassword = "sagor2026"
+            keyAlias = "sagor"
+            keyPassword = "sagor2026"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("sagor")
+        }
         release {
+            signingConfig = signingConfigs.getByName("sagor")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
