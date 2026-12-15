@@ -69,6 +69,7 @@ object GeminiChatService {
 
     private val IMAGE_EDIT_MODELS = listOf(
         "gemini-2.5-flash-image",
+        "gemini-2.0-flash-exp-image-generation",
         "gemini-nano-banana-2.1",
         "gemini-3.1-flash-lite-image"
     )

@@ -944,7 +944,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
             if (res is ChatApiResult.Success) break
             val err = (res as ChatApiResult.Failure).errorMessage
             val isQuota = err.contains("429") || err.contains("quota", ignoreCase = true) ||
-                err.contains("rate limit", ignoreCase = true) || err.contains("resource_exhausted", ignoreCase = true)
+                err.contains("rate limit", ignoreCase = true) || err.contains("resource_exhausted", ignoreCase = true) ||
+                err.contains("লিমিট") || err.contains("ক্রেডিট")
             if (!isQuota || idx == candidateKeys.lastIndex) break
         }
         when (res) {

@@ -1,6 +1,6 @@
 {
-  "versionCode": 73,
-  "versionName": "2.7.3",
+  "versionCode": 74,
+  "versionName": "2.7.4",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "notes": "v2.7.3: Fix Hugging Face Image-to-Image HTTP 400 (raw base64 payload + fal-ai/hf-inference fallback)"
+  "notes": "v2.7.4: Fix Backup API Key Rotation for Image Edit, Add Gemini Image Fallback Model, and Fix Custom App Workflow YAML"
 }
