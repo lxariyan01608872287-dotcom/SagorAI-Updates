@@ -39,7 +39,22 @@ import com.rajiya.ai.ui.screens.HomeScreen
 import com.rajiya.ai.ui.screens.LicenseLockScreen
 import com.rajiya.ai.ui.screens.MemoryScreen
 import com.rajiya.ai.ui.screens.SettingsScreen
+import com.rajiya.ai.ui.screens.ToolsHubScreen
 import com.rajiya.ai.ui.screens.VoiceScreen
+import com.rajiya.ai.data.ToolsStorage
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.rajiya.ai.ui.components.JarvisBackdrop
+import com.rajiya.ai.ui.theme.ArcCyan
+import com.rajiya.ai.ui.theme.InkPrimary
+import com.rajiya.ai.ui.theme.NeonPink
 import com.rajiya.ai.ui.theme.AmberAlert
 import com.rajiya.ai.ui.theme.VoidBlack
 
@@ -50,7 +65,8 @@ enum class RajiyaRoute(val path: String) {
     MEMORY("memory"),
     SETTINGS("settings"),
     ABOUT("about"),
-    APP_STUDIO("app_studio")
+    APP_STUDIO("app_studio"),
+    TOOLS_HUB("tools_hub")
 }
 
 private fun NavHostController.navigateSingle(route: RajiyaRoute) {
@@ -93,6 +109,47 @@ fun RajiyaNavGraph(
 
     val navContext = LocalContext.current
     val navActivity = navContext as? Activity
+    var pinUnlocked by remember { mutableStateOf(!ToolsStorage.isPinEnabled(navContext)) }
+    if (!pinUnlocked) {
+        var pinInput by remember { mutableStateOf("") }
+        var pinErr by remember { mutableStateOf(false) }
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            JarvisBackdrop()
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = VoidBlack.copy(alpha = 0.9f),
+                border = BorderStroke(1.2.dp, ArcCyan),
+                modifier = Modifier.padding(24.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("🔐 SAGOR AI লক করা আছে", color = ArcCyan, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = pinInput,
+                        onValueChange = { if (it.length <= 4) { pinInput = it; pinErr = false } },
+                        label = { Text("৪-ডিজিট PIN দিন") },
+                        singleLine = true
+                    )
+                    if (pinErr) {
+                        Text("ভুল PIN! আবার চেষ্টা করুন।", color = NeonPink, fontSize = 12.sp)
+                    }
+                    Button(onClick = {
+                        if (pinInput == ToolsStorage.getPin(navContext)) {
+                            pinUnlocked = true
+                        } else {
+                            pinErr = true
+                        }
+                    }) {
+                        Text("আনলক করুন", color = InkPrimary)
+                    }
+                }
+            }
+        }
+        return
+    }
     CompositionLocalProvider(
         LocalBackdropConfig provides BackdropConfig(
             themeMode = uiState.themeMode,
@@ -125,7 +182,12 @@ fun RajiyaNavGraph(
                     },
                     onOpenMemory = { navController.navigateSingle(RajiyaRoute.MEMORY) },
                     onOpenAppStudio = { navController.navigateSingle(RajiyaRoute.APP_STUDIO) },
+                    onOpenToolsHub = { navController.navigateSingle(RajiyaRoute.TOOLS_HUB) },
                     onOpenAbout = { navController.navigateSingle(RajiyaRoute.ABOUT) },
+                    onQuickPrompt = { prompt ->
+                        navController.navigateSingle(RajiyaRoute.CHAT)
+                        vm.sendChatMessage(prompt)
+                    },
                     onDismissUpdate = vm::dismissUpdateDialog
                 )
             }
@@ -208,6 +270,19 @@ fun RajiyaNavGraph(
                     onAddRoutine = vm::addRoutine,
                     onToggleRoutine = vm::toggleRoutine,
                     onDeleteRoutine = vm::deleteRoutine,
+                    onBack = onBack
+                )
+            }
+            composable(RajiyaRoute.TOOLS_HUB.path) {
+                ToolsHubScreen(
+                    uiState = uiState,
+                    onRunAiPrompt = { prompt ->
+                        navController.navigateSingle(RajiyaRoute.CHAT)
+                        vm.sendChatMessage(prompt)
+                    },
+                    onOpenChatForPhoto = { navController.navigateSingle(RajiyaRoute.CHAT) },
+                    onOpenVoice = { navController.navigateSingle(RajiyaRoute.VOICE_ASSISTANT) },
+                    onOpenAppStudio = { navController.navigateSingle(RajiyaRoute.APP_STUDIO) },
                     onBack = onBack
                 )
             }

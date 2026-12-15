@@ -44,7 +44,9 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -116,6 +118,8 @@ fun ChatScreen(
 ) {
     val context = LocalContext.current
     var inputText by remember { mutableStateOf("") }
+    var showSearchBar by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var copiedMessageId by remember { mutableStateOf<String?>(null) }
@@ -272,6 +276,35 @@ fun ChatScreen(
                     }
 
                     IconButton(onClick = {
+                        showSearchBar = !showSearchBar
+                        if (!showSearchBar) searchQuery = ""
+                    }) {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = "Search Chat",
+                            tint = if (showSearchBar) EmeraldReady else ArcCyan
+                        )
+                    }
+                    IconButton(onClick = {
+                        if (uiState.chatMessages.isNotEmpty()) {
+                            val transcript = uiState.chatMessages.joinToString("\n\n") { m ->
+                                val sender = if (m.isUser) "You" else "SAGOR AI"
+                                "$sender: ${m.text}"
+                            }
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, transcript)
+                            }
+                            context.startActivity(Intent.createChooser(shareIntent, "Export SAGOR Chat"))
+                        }
+                    }) {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = "Export Chat",
+                            tint = InkSecondary
+                        )
+                    }
+                    IconButton(onClick = {
                         ttsManager.stop()
                         onClearChat()
                     }) {
@@ -291,6 +324,23 @@ fun ChatScreen(
                 }
             }
 
+            if (showSearchBar) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    placeholder = { Text("মেসেজ খুঁজুন...", fontSize = 12.sp, color = InkSecondary) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ArcCyan,
+                        unfocusedBorderColor = HudBorder,
+                        focusedTextColor = InkPrimary,
+                        unfocusedTextColor = InkPrimary
+                    )
+                )
+            }
             if (uiState.lastExecutedAction.isNotBlank()) {
                 Surface(
                     modifier = Modifier
@@ -352,7 +402,12 @@ fun ChatScreen(
                     }
                 }
 
-                items(uiState.chatMessages, key = { it.id }) { msg ->
+                val displayedMessages = if (searchQuery.isBlank()) {
+                    uiState.chatMessages
+                } else {
+                    uiState.chatMessages.filter { it.text.contains(searchQuery.trim(), ignoreCase = true) }
+                }
+                items(displayedMessages, key = { it.id }) { msg ->
                     ChatBubble(
                         message = msg,
                         isCopied = copiedMessageId == msg.id,

@@ -1,6 +1,6 @@
 {
-  "versionCode": 75,
-  "versionName": "2.7.5",
+  "versionCode": 76,
+  "versionName": "2.8.0",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "notes": "v2.7.5: Fix new image/flower generation so it does not reuse previous chat photos and always uses 100% free Pollinations AI"
+  "notes": "v2.8.0: Home 1-Tap Quick AI Tools (Logo, Image, Translate, Idea), Chat Message Search, and 1-Tap Chat Export/Share"
 }

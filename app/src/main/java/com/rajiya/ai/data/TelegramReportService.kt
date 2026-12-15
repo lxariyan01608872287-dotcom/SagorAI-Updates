@@ -191,4 +191,47 @@ object TelegramReportService {
             false to (e.localizedMessage ?: "GitHub সিঙ্ক ব্যর্থ।")
         }
     }
+
+    suspend fun sendVipPaymentRequest(
+        localToken: String,
+        localChatId: String,
+        method: String,
+        plan: String,
+        senderNumber: String,
+        trxId: String
+    ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        val (token, chatId) = resolveConfig(localToken, localChatId)
+            ?: return@withContext false to "Owner Telegram এখনো কনফিগার করা নেই।"
+        val now = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())
+        val msg = buildString {
+            appendLine("💳 *SAGOR AI — নতুন VIP রিকোয়েস্ট!*")
+            appendLine("━━━━━━━━━━━━━━")
+            appendLine("• *পেমেন্ট মাধ্যম:* $method")
+            appendLine("• *প্যাকেজ:* $plan")
+            appendLine("• *সেন্ডার নম্বর:* `$senderNumber`")
+            appendLine("• *Transaction ID:* `$trxId`")
+            appendLine("• *সময়:* $now")
+            appendLine("━━━━━━━━━━━━━━")
+            appendLine("যাচাই করে VIP Key তৈরি করে দিন।")
+        }
+        try {
+            val payload = JSONObject()
+                .put("chat_id", chatId)
+                .put("text", msg)
+                .put("parse_mode", "Markdown")
+            val req = Request.Builder()
+                .url("https://api.telegram.org/bot$token/sendMessage")
+                .post(payload.toString().toRequestBody("application/json; charset=UTF-8".toMediaType()))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    true to "✅ আপনার VIP রিকোয়েস্ট সফলভাবে Owner-এর কাছে পাঠানো হয়েছে! যাচাই করে শীঘ্রই Key দেওয়া হবে।"
+                } else {
+                    false to "রিকোয়েস্ট পাঠানো যায়নি (${resp.code})"
+                }
+            }
+        } catch (e: Exception) {
+            false to (e.localizedMessage ?: "নেটওয়ার্ক সমস্যা হয়েছে।")
+        }
+    }
 }

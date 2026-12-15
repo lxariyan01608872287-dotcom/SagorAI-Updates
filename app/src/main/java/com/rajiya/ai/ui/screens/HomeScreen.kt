@@ -59,7 +59,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import android.speech.tts.TextToSpeech
+import com.rajiya.ai.data.ToolsStorage
 import com.rajiya.ai.overlay.FloatingOrbService
+import java.util.Locale
 import com.rajiya.ai.state.AiConnectionStatus
 import com.rajiya.ai.state.RajiyaUiState
 import com.rajiya.ai.ui.components.BackdropTheme
@@ -86,12 +89,26 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenMemory: () -> Unit,
     onOpenAppStudio: () -> Unit = {},
+    onOpenToolsHub: () -> Unit = {},
     onOpenAbout: () -> Unit,
+    onQuickPrompt: (String) -> Unit = {},
     onDismissUpdate: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var orbActive by remember { mutableStateOf(FloatingOrbService.isRunning) }
+    LaunchedEffect(Unit) {
+        if (ToolsStorage.isVoiceWelcomeEnabled(context)) {
+            val userName = ToolsStorage.getWelcomeName(context)
+            var tts: TextToSpeech? = null
+            tts = TextToSpeech(context.applicationContext) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    tts?.language = Locale("bn", "BD")
+                    tts?.speak("আসসালামু আলাইকুম $userName, আজ কীভাবে সাহায্য করতে পারি?", TextToSpeech.QUEUE_FLUSH, null, "welcome_tts")
+                }
+            }
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -258,21 +275,69 @@ fun HomeScreen(
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = Color(0xFF0A2436),
-                border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(ArcCyan, EmeraldReady))),
-                modifier = Modifier
-                    .premierGlow(ArcCyan, cornerRadius = 50.dp)
-                    .clickable(onClick = onOpenAppStudio)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "🚀 APP & PLATFORM STUDIO (${uiState.builtApps.size})",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = ArcCyan,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF0A2436),
+                    border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(ArcCyan, EmeraldReady))),
+                    modifier = Modifier
+                        .premierGlow(ArcCyan, cornerRadius = 50.dp)
+                        .clickable(onClick = onOpenAppStudio)
+                ) {
+                    Text(
+                        text = "🚀 APP STUDIO (${uiState.builtApps.size})",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = ArcCyan,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF281808),
+                    border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(AmberAlert, ArcCyan))),
+                    modifier = Modifier
+                        .premierGlow(AmberAlert, cornerRadius = 50.dp)
+                        .clickable(onClick = onOpenToolsHub)
+                ) {
+                    Text(
+                        text = "⚡ TOOLS HUB (44+)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = AmberAlert,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+            ) {
+                listOf(
+                    "🎨 লোগো" to "একটি আকর্ষণীয় আধুনিক 3D লোগো বানিয়ে দাও",
+                    "🖼️ ছবি" to "একটি সুন্দর প্রকৃতির দৃশ্য তৈরি করে দাও",
+                    "🌐 অনুবাদ" to "বাংলা থেকে ইংরেজি অনুবাদ করতে সাহায্য করো",
+                    "💡 আইডিয়া" to "নতুন একটি লাভজনক অনলাইন বিজনেস আইডিয়া দাও"
+                ).forEach { (label, prompt) ->
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = HudSurface.copy(alpha = 0.72f),
+                        border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.45f)),
+                        modifier = Modifier.clickable { onQuickPrompt(prompt) }
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = InkPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
             }
             Spacer(Modifier.weight(1f))
 
