@@ -1,6 +1,6 @@
 {
-  "versionCode": 72,
-  "versionName": "2.7.2",
+  "versionCode": 73,
+  "versionName": "2.7.3",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "notes": "v2.7.2: Theme & Gallery Wallpaper UI in Settings, Free Image/Logo Gen 429 Fallback Fix, and AdMob Rewarded Ad + Promo Trigger"
+  "notes": "v2.7.3: Fix Hugging Face Image-to-Image HTTP 400 (raw base64 payload + fal-ai/hf-inference fallback)"
 }

@@ -966,14 +966,14 @@ object GeminiChatService {
     }
 
     private fun callHuggingFaceImageEdit(hfToken: String, prompt: String, imageBase64: String): ChatApiResult {
-        val models = listOf(
-            "black-forest-labs/FLUX.1-Kontext-dev",
-            "Qwen/Qwen-Image-Edit"
+        val endpoints = listOf(
+            "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-Kontext-dev",
+            "https://router.huggingface.co/hf-inference/models/Qwen/Qwen-Image-Edit",
+            "https://router.huggingface.co/fal-ai/fal-ai/flux-kontext/dev"
         )
         var lastErr = "ছবি এডিট করা যায়নি।"
-        for (model in models) {
+        for (urlStr in endpoints) {
             try {
-                val urlStr = "https://router.huggingface.co/hf-inference/models/$model"
                 val conn = (URL(urlStr).openConnection() as HttpsURLConnection).apply {
                     requestMethod = "POST"
                     doOutput = true
@@ -983,7 +983,7 @@ object GeminiChatService {
                     setRequestProperty("Content-Type", "application/json")
                 }
                 val body = JSONObject()
-                    .put("inputs", "data:image/jpeg;base64,$imageBase64")
+                    .put("inputs", imageBase64)
                     .put("parameters", JSONObject().put("prompt", prompt))
                     .toString()
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
