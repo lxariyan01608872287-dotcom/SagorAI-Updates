@@ -11,6 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.URLEncoder
 import java.net.UnknownHostException
 import javax.net.ssl.HttpsURLConnection
 
@@ -86,6 +87,7 @@ object GeminiChatService {
         inputVideoMimeType: String = "video/mp4",
         useWebSearch: Boolean = true,
         memoryContext: String = "",
+        hfToken: String = "",
         onExecuteAction: suspend (name: String, args: JSONObject) -> ActionOutcome
     ): ChatApiResult = withContext(Dispatchers.IO) {
         val trimmedKey = apiKey.trim()
@@ -629,7 +631,23 @@ object GeminiChatService {
             }
         }
 
-        return lastFailure ?: ChatApiResult.Failure("Could not edit or generate image. Please check your API billing/quota.")
+        val cleanHf = hfToken.trim()
+        if (imageBase64.isNullOrBlank()) {
+            if (cleanHf.isNotBlank()) {
+                val hfRes = callHuggingFaceTextToImage(cleanHf, finalPrompt)
+                if (hfRes is ChatApiResult.Success) return hfRes
+            }
+            val freeRes = callPollinationsImage(finalPrompt)
+            if (freeRes is ChatApiResult.Success) return freeRes
+            return freeRes
+        } else {
+            if (cleanHf.isNotBlank()) {
+                return callHuggingFaceImageEdit(cleanHf, finalPrompt, imageBase64)
+            }
+            return ChatApiResult.Failure(
+                "ছবি এডিট করতে Gemini ফ্রি কোটা শেষ হয়েছে। Settings → FREE IMAGE TOKEN (HF)-এ আপনার ফ্রি Hugging Face টোকেন বসিয়ে নিন (নতুন ছবি ও লোগো কোনো টোকেন ছাড়াই ফ্রি হবে)।"
+            )
+        }
     }
 
     private fun isGenericEditPrompt(text: String): Boolean {
@@ -872,5 +890,122 @@ object GeminiChatService {
             }
         }
         return ChatApiResult.Failure(lastException?.localizedMessage ?: "Network connection interrupted. Please retry.")
+    }
+
+    private fun callPollinationsImage(prompt: String): ChatApiResult {
+        return try {
+            val encoded = URLEncoder.encode(prompt.take(360), "UTF-8")
+            val seed = (System.currentTimeMillis() % 100000L).toInt()
+            val urlStr = "https://image.pollinations.ai/prompt/$encoded?width=1024&height=1024&model=flux&nologo=true&seed=$seed"
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 25000
+                readTimeout = 45000
+                setRequestProperty("User-Agent", "SagorAI/2.7.0")
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                conn.disconnect()
+                return ChatApiResult.Failure("🌐 ফ্রি ইমেজ সার্ভার এখন ব্যস্ত (HTTP $code)। কিছুক্ষণ পর আবার চেষ্টা করুন।")
+            }
+            val bytes = conn.inputStream.use { it.readBytes() }
+            val mime = conn.contentType?.substringBefore(';')?.trim()?.ifBlank { "image/jpeg" } ?: "image/jpeg"
+            conn.disconnect()
+            if (bytes.size < 1024) {
+                return ChatApiResult.Failure("ছবি তৈরি করা যায়নি। বর্ণনাটা আরেকটু পরিষ্কার করে লিখে আবার দিন।")
+            }
+            val b64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+            ChatApiResult.Success(
+                reply = "✅ ফ্রি AI দিয়ে আপনার ছবিটি তৈরি করা হয়েছে।",
+                generatedImageBase64 = b64,
+                generatedImageMimeType = mime
+            )
+        } catch (_: Exception) {
+            ChatApiResult.Failure("🌐 ইন্টারনেট সংযোগে সমস্যা হচ্ছে বা সার্ভার রেসপন্স করছে না।")
+        }
+    }
+
+    private fun callHuggingFaceTextToImage(hfToken: String, prompt: String): ChatApiResult {
+        return try {
+            val urlStr = "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell"
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 25000
+                readTimeout = 60000
+                setRequestProperty("Authorization", "Bearer $hfToken")
+                setRequestProperty("Content-Type", "application/json")
+            }
+            val body = JSONObject().put("inputs", prompt).toString()
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                conn.disconnect()
+                return ChatApiResult.Failure("HF Text2Img HTTP $code")
+            }
+            val bytes = conn.inputStream.use { it.readBytes() }
+            val mime = conn.contentType?.substringBefore(';')?.trim()?.ifBlank { "image/png" } ?: "image/png"
+            conn.disconnect()
+            val b64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+            ChatApiResult.Success(
+                reply = "✅ Hugging Face ফ্রি মডেল দিয়ে ছবিটি তৈরি হয়েছে।",
+                generatedImageBase64 = b64,
+                generatedImageMimeType = mime
+            )
+        } catch (e: Exception) {
+            ChatApiResult.Failure("HF Error: ${e.message}")
+        }
+    }
+
+    private fun callHuggingFaceImageEdit(hfToken: String, prompt: String, imageBase64: String): ChatApiResult {
+        val models = listOf(
+            "black-forest-labs/FLUX.1-Kontext-dev",
+            "Qwen/Qwen-Image-Edit"
+        )
+        var lastErr = "ছবি এডিট করা যায়নি।"
+        for (model in models) {
+            try {
+                val urlStr = "https://router.huggingface.co/hf-inference/models/$model"
+                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 25000
+                    readTimeout = 75000
+                    setRequestProperty("Authorization", "Bearer $hfToken")
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                val body = JSONObject()
+                    .put("inputs", "data:image/jpeg;base64,$imageBase64")
+                    .put("parameters", JSONObject().put("prompt", prompt))
+                    .toString()
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                if (code in 200..299) {
+                    val bytes = conn.inputStream.use { it.readBytes() }
+                    val mime = conn.contentType?.substringBefore(';')?.trim()?.ifBlank { "image/png" } ?: "image/png"
+                    conn.disconnect()
+                    if (bytes.size > 1024) {
+                        val b64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                        return ChatApiResult.Success(
+                            reply = "✅ আপনার ছবিটি সফলভাবে এডিট করা হয়েছে।",
+                            generatedImageBase64 = b64,
+                            generatedImageMimeType = mime
+                        )
+                    }
+                } else {
+                    conn.disconnect()
+                    lastErr = when (code) {
+                        401, 403 -> "❌ Hugging Face টোকেন ভুল বা মেয়াদ শেষ। Settings-এ গিয়ে সঠিক ফ্রি HF Token দিন।"
+                        503 -> "⏳ AI ইমেজ এডিট মডেল লোড হচ্ছে, ১০-১৫ সেকেন্ড পর আবার চেষ্টা করুন।"
+                        402, 429 -> "⚠️ এই মুহূর্তে ফ্রি HF ক্রেডিট/লিমিট শেষ। একটু পর আবার চেষ্টা করুন।"
+                        else -> "⚠️ ইমেজ এডিট করা যায়নি (HTTP $code)।"
+                    }
+                    if (code == 401 || code == 403) return ChatApiResult.Failure(lastErr)
+                }
+            } catch (_: Exception) {
+                lastErr = "🌐 ইন্টারনেট সংযোগে সমস্যা হচ্ছে, একটু পর আবার চেষ্টা করুন।"
+            }
+        }
+        return ChatApiResult.Failure(lastErr)
     }
 }

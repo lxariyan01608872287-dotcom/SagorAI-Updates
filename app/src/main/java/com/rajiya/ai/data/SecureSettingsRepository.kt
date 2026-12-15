@@ -38,6 +38,12 @@ class SecureSettingsRepository(context: Context) {
         securePrefs.edit().remove(KEY_GEMINI_API).apply()
     }
 
+    fun getHfToken(): String = securePrefs.getString(KEY_HF_TOKEN, "") ?: ""
+
+    fun saveHfToken(token: String) {
+        securePrefs.edit().putString(KEY_HF_TOKEN, token.trim()).apply()
+    }
+
     fun getBackupApiKey1(): String = securePrefs.getString(KEY_BACKUP_API_1, "") ?: ""
 
     fun getBackupApiKey2(): String = securePrefs.getString(KEY_BACKUP_API_2, "") ?: ""

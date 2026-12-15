@@ -116,6 +116,7 @@ fun SettingsScreen(
     onActivateLicense: (String) -> Unit = {},
     onToggleWakeWord: () -> Unit = {},
     onSaveBackupApiKeys: (String, String) -> Unit = { _, _ -> },
+    onSaveHfToken: (String) -> Unit = {},
     onToggleAutoRotateKeys: (Boolean) -> Unit = {},
     onSaveTelegramConfig: (String, String) -> Unit = { _, _ -> },
     onTestTelegramReport: (String, String) -> Unit = { _, _ -> },
@@ -129,6 +130,7 @@ fun SettingsScreen(
     var showBackupKeys by remember { mutableStateOf(false) }
     var backupKey1Input by remember(uiState.backupApiKey1) { mutableStateOf(uiState.backupApiKey1) }
     var backupKey2Input by remember(uiState.backupApiKey2) { mutableStateOf(uiState.backupApiKey2) }
+    var hfTokenInput by remember(uiState.hfToken) { mutableStateOf(uiState.hfToken) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var hasOverlayPermission by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var orbActive by remember { mutableStateOf(FloatingOrbService.isRunning) }
@@ -974,6 +976,40 @@ fun SettingsScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = ArcCyan, contentColor = VoidBlack)
                             ) {
                                 Text("Save Backup Keys", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = "FREE IMAGE TOKEN (HF — ছবি এডিটের জন্য)",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = EmeraldReady
+                            )
+                            Text(
+                                text = "নতুন ছবি/লোগো কোনো টোকেন ছাড়াই ফ্রি; শুধু ছবি এডিটের জন্য ফ্রি hf_... টোকেন",
+                                fontSize = 10.sp,
+                                color = InkSecondary
+                            )
+                            OutlinedTextField(
+                                value = hfTokenInput,
+                                onValueChange = { hfTokenInput = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("hf_... (Hugging Face Free Token)", color = InkSecondary.copy(alpha = 0.6f), fontSize = 12.sp) },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = EmeraldReady,
+                                    unfocusedBorderColor = HudBorder,
+                                    focusedTextColor = InkPrimary,
+                                    unfocusedTextColor = InkPrimary
+                                )
+                            )
+                            Button(
+                                onClick = { onSaveHfToken(hfTokenInput) },
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldReady, contentColor = VoidBlack)
+                            ) {
+                                Text("Save Free HF Token", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }

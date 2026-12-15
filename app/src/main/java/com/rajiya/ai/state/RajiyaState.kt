@@ -72,6 +72,7 @@ data class RajiyaUiState(
     val savedApiKey: String = "",
     val backupApiKey1: String = "",
     val backupApiKey2: String = "",
+    val hfToken: String = "",
     val autoRotateKeysEnabled: Boolean = true,
     val selectedModel: String = SecureSettingsRepository.DEFAULT_MODEL,
     val availableModels: List<String> = listOf(
@@ -920,6 +921,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 inputVideoMimeType = inputVideoMimeType,
                 useWebSearch = state.isWebSearchEnabled,
                 memoryContext = memoryRepo.buildMemoryContextForPrompt(),
+                hfToken = settingsRepo.getHfToken(),
                 onExecuteAction = { name, args ->
                     withContext(Dispatchers.Main) {
                         val outcome = deviceActions.execute(name, args)
@@ -938,13 +940,18 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         }
         when (res) {
             is ChatApiResult.Success -> {
+                var savedToGallery = false
                 val generatedPath = res.generatedImageBase64?.let { b64 ->
                     withContext(Dispatchers.IO) {
-                        ImageUtils.saveGeneratedBase64(
+                        val p = ImageUtils.saveGeneratedBase64(
                             getApplication(),
                             b64,
                             res.generatedImageMimeType
                         )
+                        if (p != null) {
+                            savedToGallery = ImageUtils.saveImageToGallery(getApplication(), p)
+                        }
+                        p
                     }
                 }
                 val generatedVideoPath = res.generatedVideoBase64?.let { b64 ->
@@ -955,7 +962,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 val aiMsg = ChatMessage(
                     id = "${System.currentTimeMillis()}_a",
                     isUser = false,
-                    text = res.reply,
+                    text = if (savedToGallery && !res.reply.contains("গ্যালারিতে")) "${res.reply}\n📁 গ্যালারিতেও সফলভাবে সেভ হয়েছে।" else res.reply,
                     timestamp = nowTime(),
                     imagePath = generatedPath,
                     videoPath = generatedVideoPath,
@@ -1050,6 +1057,17 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // --- Settings & API Config ---
+
+    fun saveHfToken(token: String) {
+        val clean = token.trim()
+        settingsRepo.saveHfToken(clean)
+        _uiState.update {
+            it.copy(
+                hfToken = clean,
+                statusText = if (clean.isBlank()) "HF Token cleared." else "Free HF Token saved!"
+            )
+        }
+    }
 
     fun saveBackupApiKeys(key1: String, key2: String) {
         repo.saveBackupApiKeys(key1, key2)

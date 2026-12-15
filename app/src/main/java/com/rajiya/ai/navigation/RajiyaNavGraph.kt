@@ -124,6 +124,7 @@ fun RajiyaNavGraph(
                     onActivateLicense = vm::activateLicense,
                     onToggleWakeWord = vm::toggleWakeWord,
                     onSaveBackupApiKeys = vm::saveBackupApiKeys,
+                    onSaveHfToken = vm::saveHfToken,
                     onToggleAutoRotateKeys = vm::toggleAutoRotateKeys,
                     onSaveTelegramConfig = vm::saveTelegramConfig,
                     onTestTelegramReport = vm::testTelegramReport,
