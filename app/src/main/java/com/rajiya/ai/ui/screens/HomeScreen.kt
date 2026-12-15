@@ -29,6 +29,10 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import com.rajiya.ai.data.AppUpdateChecker
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -292,8 +296,13 @@ fun HomeScreen(
 
         val updateInfo = uiState.availableUpdate
         if (updateInfo != null) {
+            val updateScope = rememberCoroutineScope()
+            var isDownloadingUpdate by remember { mutableStateOf(false) }
+            var downloadPct by remember { mutableStateOf(0) }
+            var downloadError by remember { mutableStateOf<String?>(null) }
+
             AlertDialog(
-                onDismissRequest = onDismissUpdate,
+                onDismissRequest = { if (!isDownloadingUpdate) onDismissUpdate() },
                 containerColor = HudSurface,
                 titleContentColor = ArcCyan,
                 textContentColor = InkPrimary,
@@ -319,24 +328,48 @@ fun HomeScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = InkSecondary
                         )
+                        if (isDownloadingUpdate) {
+                            Spacer(Modifier.height(4.dp))
+                            LinearProgressIndicator(
+                                progress = { (downloadPct / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = ArcCyan,
+                                trackColor = HudBorder.copy(alpha = 0.4f)
+                            )
+                            Text(
+                                text = "Downloading update... $downloadPct%",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ArcCyan
+                            )
+                        }
+                        if (!downloadError.isNullOrBlank()) {
+                            Text(
+                                text = downloadError!!,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AmberAlert
+                            )
+                        }
                     }
                 },
                 confirmButton = {
                     Button(
+                        enabled = !isDownloadingUpdate,
                         onClick = {
-                            onDismissUpdate()
-                            try {
-                                val intent = Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse(updateInfo.apkUrl)
+                            downloadError = null
+                            isDownloadingUpdate = true
+                            downloadPct = 0
+                            updateScope.launch {
+                                val res = AppUpdateChecker.downloadAndInstallUpdate(
+                                    context = context,
+                                    apkUrl = updateInfo.apkUrl,
+                                    onProgress = { pct -> downloadPct = pct }
                                 )
-                                context.startActivity(intent)
-                            } catch (_: Exception) {
-                                Toast.makeText(
-                                    context,
-                                    "Could not open download link",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                isDownloadingUpdate = false
+                                res.onSuccess {
+                                    onDismissUpdate()
+                                }.onFailure { err ->
+                                    downloadError = err.message ?: "Download failed"
+                                }
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
