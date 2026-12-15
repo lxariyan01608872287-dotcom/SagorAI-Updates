@@ -1,6 +1,6 @@
 {
-  "versionCode": 67,
-  "versionName": "2.6.7",
+  "versionCode": 68,
+  "versionName": "2.6.8",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "notes": "v2.6.7: Colorful Cyber-Spectrum UI Theme across all pages (Violet, Cyan, Gold & Emerald ambient glow)"
+  "notes": "v2.6.8: Dynamic installed version badge on Home & Settings, plus non-overlapping TRIAL timer pill"
 }

@@ -339,7 +339,7 @@ fun SettingsScreen(
                             color = HudBorder
                         )
                         Text(
-                            text = "VER: 2.6.5",
+                            text = "VER: ${remember(context) { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "2.6.8" }.getOrDefault("2.6.8") }}",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = InkSecondary,

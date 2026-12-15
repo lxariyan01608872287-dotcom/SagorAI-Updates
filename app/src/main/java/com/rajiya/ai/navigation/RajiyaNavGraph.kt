@@ -210,9 +210,9 @@ fun RajiyaNavGraph(
             val formatted = String.format("%02d:%02d", mins, secs)
             Surface(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
+                    .align(Alignment.TopEnd)
                     .statusBarsPadding()
-                    .padding(top = 4.dp),
+                    .padding(top = 12.dp, end = 72.dp),
                 shape = RoundedCornerShape(50),
                 color = VoidBlack.copy(alpha = 0.84f),
                 border = BorderStroke(1.dp, AmberAlert.copy(alpha = 0.75f))

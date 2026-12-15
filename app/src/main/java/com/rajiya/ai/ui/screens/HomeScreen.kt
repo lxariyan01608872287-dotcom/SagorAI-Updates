@@ -115,11 +115,33 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text(
-                        text = "SAGOR AI",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = ArcCyan
-                    )
+                    val installedVer = remember(context) {
+                        runCatching {
+                            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "2.6.8"
+                        }.getOrDefault("2.6.8")
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "SAGOR AI",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = ArcCyan
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = HudSurface.copy(alpha = 0.85f),
+                            border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.55f))
+                        ) {
+                            Text(
+                                text = "v$installedVer",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ArcCyan,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(6.dp))
                     ConnectionBadge(status = uiState.connectionStatus)
                 }
