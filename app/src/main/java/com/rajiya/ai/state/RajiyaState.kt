@@ -208,6 +208,11 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 selectedLiveModel = liveModel,
                 selectedVoiceName = voiceName,
                 preferredLanguage = lang,
+                hfToken = repo.getHfToken(),
+                themeMode = repo.getThemeMode(),
+                customWallpaperPath = repo.getCustomWallpaperPath(),
+                adMobRewardedUnitId = repo.getAdMobRewardedUnitId(),
+                adsForFreeUsersEnabled = repo.isAdsForFreeUsersEnabled(),
                 isWakeWordEnabled = wakeEnabled,
                 builtApps = appBuilderRepo.listApps(),
                 chatMessages = savedMessages,
@@ -925,11 +930,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 inputVideoMimeType = inputVideoMimeType,
                 useWebSearch = state.isWebSearchEnabled,
                 memoryContext = memoryRepo.buildMemoryContextForPrompt(),
-                hfToken = settingsRepo.getHfToken(),
-                themeMode = settingsRepo.getThemeMode(),
-                customWallpaperPath = settingsRepo.getCustomWallpaperPath(),
-                adMobRewardedUnitId = settingsRepo.getAdMobRewardedUnitId(),
-                adsForFreeUsersEnabled = settingsRepo.isAdsForFreeUsersEnabled(),
+                hfToken = repo.getHfToken(),
                 onExecuteAction = { name, args ->
                     withContext(Dispatchers.Main) {
                         val outcome = deviceActions.execute(name, args)
@@ -1068,8 +1069,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
 
     fun saveThemeMode(mode: String) {
         val clean = mode.trim().ifBlank { "AUTO" }
-        settingsRepo.saveThemeMode(clean)
-        _uiState.update { it.copy(themeMode = clean, statusText = "Theme updated: $clean") }
+        repo.saveThemeMode(clean)
+        _uiState.update { it.copy(themeMode = clean, settingsFeedback = "Theme updated: $clean") }
     }
 
     fun setCustomWallpaperFromUri(uri: android.net.Uri) {
@@ -1084,8 +1085,8 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                 outFile.absolutePath
             }.getOrNull()
             if (!saved.isNullOrBlank()) {
-                settingsRepo.saveCustomWallpaperPath(saved)
-                _uiState.update { it.copy(customWallpaperPath = saved, statusText = "Gallery wallpaper applied!") }
+                repo.saveCustomWallpaperPath(saved)
+                _uiState.update { it.copy(customWallpaperPath = saved, settingsFeedback = "Gallery wallpaper applied!") }
             }
         }
     }
@@ -1093,30 +1094,30 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
     fun clearCustomWallpaper() {
         val ctx = getApplication<Application>()
         ctx.filesDir.listFiles()?.filter { it.name.startsWith("custom_wallpaper_") }?.forEach { it.delete() }
-        settingsRepo.saveCustomWallpaperPath("")
-        _uiState.update { it.copy(customWallpaperPath = "", statusText = "Default theme restored.") }
+        repo.saveCustomWallpaperPath("")
+        _uiState.update { it.copy(customWallpaperPath = "", settingsFeedback = "Default theme restored.") }
     }
 
     fun saveAdMobConfig(unitId: String, enabled: Boolean) {
         val clean = unitId.trim()
-        settingsRepo.saveAdMobRewardedUnitId(clean)
-        settingsRepo.setAdsForFreeUsersEnabled(enabled)
+        repo.saveAdMobRewardedUnitId(clean)
+        repo.setAdsForFreeUsersEnabled(enabled)
         _uiState.update {
             it.copy(
                 adMobRewardedUnitId = clean,
                 adsForFreeUsersEnabled = enabled,
-                statusText = if (enabled) "Owner AdMob monetization enabled!" else "AdMob ads disabled."
+                settingsFeedback = if (enabled) "Owner AdMob monetization enabled!" else "AdMob ads disabled."
             )
         }
     }
 
     fun saveHfToken(token: String) {
         val clean = token.trim()
-        settingsRepo.saveHfToken(clean)
+        repo.saveHfToken(clean)
         _uiState.update {
             it.copy(
                 hfToken = clean,
-                statusText = if (clean.isBlank()) "HF Token cleared." else "Free HF Token saved!"
+                settingsFeedback = if (clean.isBlank()) "HF Token cleared." else "Free HF Token saved!"
             )
         }
     }
