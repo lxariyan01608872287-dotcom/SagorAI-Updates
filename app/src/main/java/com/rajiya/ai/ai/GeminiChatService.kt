@@ -137,7 +137,8 @@ object GeminiChatService {
                 return@withContext editOrGenerateImage(
                     apiKey = trimmedKey,
                     userPrompt = userMessage,
-                    imageBase64 = targetImageB64
+                    imageBase64 = targetImageB64,
+                    hfToken = hfToken
                 )
             }
 
@@ -515,7 +516,8 @@ object GeminiChatService {
     private fun editOrGenerateImage(
         apiKey: String,
         userPrompt: String,
-        imageBase64: String?
+        imageBase64: String?,
+        hfToken: String = ""
     ): ChatApiResult {
         val cleanPrompt = userPrompt.trim()
         val lower = cleanPrompt.lowercase()
