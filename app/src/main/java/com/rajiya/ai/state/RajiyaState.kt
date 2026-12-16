@@ -245,7 +245,16 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                             isAppLocked = true,
                             isLicensed = false,
                             licenseStatus = licenseManager.getLicenseStatusInfo(),
-                            licenseError = "আপনার লাইসেন্স কী-টি বন্ধ করা হয়েছে। নতুন কী দিন।"
+                            licenseError = "আপনার লাইসেন্স কী-টি সাময়িকভাবে বন্ধ করা হয়েছে।"
+                        )
+                    }
+                } else if (_uiState.value.isAppLocked && licenseManager.getSavedLicenseKey().isNotBlank()) {
+                    _uiState.update {
+                        it.copy(
+                            isAppLocked = false,
+                            isLicensed = true,
+                            licenseStatus = licenseManager.getLicenseStatusInfo(),
+                            licenseError = null
                         )
                     }
                 }

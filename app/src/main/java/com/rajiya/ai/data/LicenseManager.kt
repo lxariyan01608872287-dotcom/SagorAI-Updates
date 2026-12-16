@@ -399,18 +399,27 @@ class LicenseManager(context: Context) {
      * revokes local access immediately and locks the app.
      */
     suspend fun revalidateSavedLicense(): Boolean = withContext(Dispatchers.IO) {
-        val saved = getSavedLicenseKey().uppercase()
+        val lockedSaved = prefs.getString(KEY_LOCKED_LICENSE, "")?.trim()?.uppercase().orEmpty()
+        val saved = getSavedLicenseKey().uppercase().ifBlank { lockedSaved }
         if (saved.isBlank() || isMasterKey(saved)) return@withContext true
 
         when (val fetch = fetchRemoteLicenseKeys()) {
             is RemoteFetch.Success -> {
                 val exp = fetch.activeKeys[saved]
                 if (exp != null && (exp <= 0L || System.currentTimeMillis() <= exp)) {
-                    prefs.edit().putLong(KEY_SAVED_LICENSE_EXPIRES, exp).apply()
+                    prefs.edit()
+                        .putString(KEY_SAVED_LICENSE, saved)
+                        .putLong(KEY_SAVED_LICENSE_EXPIRES, exp)
+                        .putBoolean(KEY_TRIAL_EXPIRED, false)
+                        .remove(KEY_LOCKED_LICENSE)
+                        .apply()
                     true
                 } else {
+                    prefs.edit()
+                        .putString(KEY_LOCKED_LICENSE, saved)
+                        .putBoolean(KEY_TRIAL_EXPIRED, true)
+                        .apply()
                     clearSavedLicense()
-                    prefs.edit().putBoolean(KEY_TRIAL_EXPIRED, true).apply()
                     false
                 }
             }
@@ -469,6 +478,7 @@ class LicenseManager(context: Context) {
         private const val KEY_TRIAL_EXPIRED = "trial_expired_forever"
         private const val KEY_SAVED_LICENSE = "saved_license_key"
         private const val KEY_SAVED_LICENSE_EXPIRES = "saved_license_expires"
+        private const val KEY_LOCKED_LICENSE = "locked_license_key"
         private const val KEY_OWNER_GH_TOKEN = "owner_gh_token"
         private const val MASTER_KEY_SHA256 = "dddc2961b688cc038dfd97e6aeb4c90519f90b1cf43d31ee57aa4831edb13c7a"
 
