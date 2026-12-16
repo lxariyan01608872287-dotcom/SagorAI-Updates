@@ -254,7 +254,7 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
                             isAppLocked = false,
                             isLicensed = true,
                             licenseStatus = licenseManager.getLicenseStatusInfo(),
-                            licenseError = null
+                            licenseError = ""
                         )
                     }
                 }
