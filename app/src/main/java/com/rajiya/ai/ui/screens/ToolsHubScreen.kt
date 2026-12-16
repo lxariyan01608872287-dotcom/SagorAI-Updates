@@ -260,8 +260,7 @@ fun ToolsHubScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        JarvisBackdrop()
+    JarvisBackdrop {
         Column(
             modifier = Modifier
                 .fillMaxSize()

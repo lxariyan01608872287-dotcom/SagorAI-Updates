@@ -113,8 +113,8 @@ fun RajiyaNavGraph(
     if (!pinUnlocked) {
         var pinInput by remember { mutableStateOf("") }
         var pinErr by remember { mutableStateOf(false) }
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            JarvisBackdrop()
+        JarvisBackdrop {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = VoidBlack.copy(alpha = 0.9f),
@@ -146,6 +146,7 @@ fun RajiyaNavGraph(
                         Text("আনলক করুন", color = InkPrimary)
                     }
                 }
+            }
             }
         }
         return
