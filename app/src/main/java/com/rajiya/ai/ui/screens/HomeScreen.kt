@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import android.speech.tts.TextToSpeech
+import com.rajiya.ai.data.BroadcastService
 import com.rajiya.ai.data.ToolsStorage
 import com.rajiya.ai.overlay.FloatingOrbService
 import java.util.Locale
@@ -99,6 +100,10 @@ fun HomeScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var orbActive by remember { mutableStateOf(FloatingOrbService.isRunning) }
+    var liveOfferBanner by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        liveOfferBanner = BroadcastService.fetchBroadcast()
+    }
     LaunchedEffect(Unit) {
         if (ToolsStorage.isVoiceWelcomeEnabled(context)) {
             val userName = ToolsStorage.getWelcomeName(context)
@@ -185,6 +190,42 @@ fun HomeScreen(
                         tint = ArcCyan,
                         modifier = Modifier.size(20.dp)
                     )
+                }
+            }
+
+            if (liveOfferBanner.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF281808).copy(alpha = 0.94f),
+                    border = BorderStroke(1.2.dp, AmberAlert),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .premierGlow(AmberAlert, cornerRadius = 14.dp)
+                        .clickable { onOpenToolsHub() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "📢 $liveOfferBanner",
+                            color = AmberAlert,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = " ✕",
+                            color = InkSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clickable { liveOfferBanner = "" }
+                                .padding(start = 8.dp)
+                        )
+                    }
                 }
             }
 

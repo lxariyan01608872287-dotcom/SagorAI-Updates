@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rajiya.ai.data.AdManager
+import com.rajiya.ai.data.BroadcastService
 import com.rajiya.ai.data.ImageUtils
 import com.rajiya.ai.data.PdfExporter
 import com.rajiya.ai.data.TelegramReportService
@@ -124,7 +125,8 @@ private enum class NativeToolDialog {
     CARD_MAKER,
     QR_CARD,
     MAPS_FINDER,
-    VOICE_WELCOME
+    VOICE_WELCOME,
+    OWNER_BROADCAST
 }
 
 private data class HubToolItem(
@@ -182,7 +184,7 @@ fun ToolsHubScreen(
             HubToolItem("vip_pay", "💳", "বিকাশ/নগদ VIP পেমেন্ট", "Transaction ID পাঠিয়ে ১ ক্লিকে VIP Key নিন", ToolCategory.VIP, true, NativeToolDialog.VIP_PAYMENT),
             HubToolItem("ai_mode", "🎭", "কাস্টম AI মোড", "Teacher / Coder / Friend / Islamic মোড বদলান", ToolCategory.VIP, false, NativeToolDialog.AI_MODE),
             HubToolItem("voice_welcome", "👋", "পার্সোনাল ভয়েস ওয়েলকাম", "অ্যাপ খুললেই আপনার নাম ধরে সালাম ও স্বাগতম", ToolCategory.VIP, false, NativeToolDialog.VOICE_WELCOME),
-            HubToolItem("owner_notice", "📢", "অফার ও লাইভ নোটিশ", "Owner-এর সর্বশেষ ডিসকাউন্ট ও VIP অফার দেখুন", ToolCategory.VIP, false, aiPrompt = "SAGOR AI VIP সদস্য হওয়ার সুবিধাগুলো সংক্ষেপে বাংলায় সুন্দর করে বুঝিয়ে দাও।"),
+            HubToolItem("owner_notice", "📢", "অফার ও লাইভ নোটিশ", "সব মেম্বারের অ্যাপের উপরে লাইভ অফার/নোটিশ দেখান", ToolCategory.VIP, false, NativeToolDialog.OWNER_BROADCAST),
 
             // Business & Money
             HubToolItem("invoice_pdf", "🧾", "PDF ক্যাশ মেমো / বিল মেকার", "দোকান বা অনলাইন পেজের জন্য প্রিন্ট-রেডি ইনভয়েস PDF", ToolCategory.BUSINESS, true, NativeToolDialog.INVOICE_PDF),
@@ -1178,6 +1180,83 @@ fun ToolsHubScreen(
                     }) { Text("Maps-এ দেখুন") }
                 },
                 dismissButton = { TextButton(onClick = { activeDialog = NativeToolDialog.NONE }) { Text("বন্ধ", color = InkSecondary) } }
+            )
+        }
+
+        NativeToolDialog.OWNER_BROADCAST -> {
+            var offerMsg by remember { mutableStateOf("") }
+            var currentLive by remember { mutableStateOf("লোড হচ্ছে...") }
+            var publishing by remember { mutableStateOf(false) }
+            var statusMsg by remember { mutableStateOf<String?>(null) }
+
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                val live = BroadcastService.fetchBroadcast()
+                currentLive = if (live.isBlank()) "এই মুহূর্তে কোনো লাইভ অফার নেই।" else live
+                if (live.isNotBlank() && offerMsg.isBlank()) offerMsg = live
+            }
+
+            AlertDialog(
+                onDismissRequest = { if (!publishing) activeDialog = NativeToolDialog.NONE },
+                containerColor = HudSurface,
+                title = { Text("📢 লাইভ অফার ও নোটিশ ব্যানার", color = AmberAlert, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("বর্তমান লাইভ ব্যানার:", color = InkSecondary, fontSize = 11.sp)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = VoidBlack.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, AmberAlert.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(currentLive, color = AmberAlert, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(10.dp))
+                        }
+                        if (uiState.licenseStatus.isMaster) {
+                            OutlinedTextField(
+                                value = offerMsg,
+                                onValueChange = { offerMsg = it },
+                                label = { Text("নতুন অফার / নোটিশ লিখুন (সবাই দেখবে)", fontSize = 11.sp) },
+                                maxLines = 3,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            TextButton(
+                                enabled = !publishing,
+                                onClick = {
+                                    publishing = true
+                                    scope.launch {
+                                        val (ok, msg) = BroadcastService.publishBroadcast(context, "", false)
+                                        publishing = false
+                                        statusMsg = msg
+                                        if (ok) currentLive = "এই মুহূর্তে কোনো লাইভ অফার নেই।"
+                                    }
+                                }
+                            ) { Text("ব্যানার বন্ধ করুন", color = NeonPink, fontSize = 11.sp) }
+                        }
+                        statusMsg?.let { Text(it, color = EmeraldReady, fontSize = 11.sp) }
+                    }
+                },
+                confirmButton = {
+                    if (uiState.licenseStatus.isMaster) {
+                        Button(
+                            enabled = !publishing && offerMsg.isNotBlank(),
+                            onClick = {
+                                publishing = true
+                                scope.launch {
+                                    val (ok, msg) = BroadcastService.publishBroadcast(context, offerMsg, true)
+                                    publishing = false
+                                    statusMsg = msg
+                                    if (ok) currentLive = offerMsg.trim()
+                                }
+                            }
+                        ) { Text(if (publishing) "পাঠানো হচ্ছে..." else "সবাইকে দেখান") }
+                    } else {
+                        Button(onClick = { activeDialog = NativeToolDialog.VIP_PAYMENT }) {
+                            Text("💳 VIP নিন")
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { activeDialog = NativeToolDialog.NONE }) { Text("বন্ধ", color = InkSecondary) }
+                }
             )
         }
 
