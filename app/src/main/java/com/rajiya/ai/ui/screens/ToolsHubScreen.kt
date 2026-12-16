@@ -504,9 +504,11 @@ fun ToolsHubScreen(
         NativeToolDialog.NONE -> Unit
 
         NativeToolDialog.VIP_PAYMENT -> {
-            val ownerNum = remember { mutableStateOf(ToolsStorage.getOwnerPaymentNumber(context)) }
+            var bkashNum by remember { mutableStateOf(ToolsStorage.getOwnerBkashNumber(context)) }
+            var nagadNum by remember { mutableStateOf(ToolsStorage.getOwnerNagadNumber(context)) }
             var method by remember { mutableStateOf("bKash") }
-            var plan by remember { mutableStateOf("১ মাস VIP (৯৯৳)") }
+            val activeNumber = if (method == "bKash") bkashNum else nagadNum
+            var plan by remember { mutableStateOf("১ মাস (৯৯৳)") }
             var sender by remember { mutableStateOf("") }
             var trxId by remember { mutableStateOf("") }
             var sending by remember { mutableStateOf(false) }
@@ -518,35 +520,40 @@ fun ToolsHubScreen(
                 title = { Text("💳 bKash / Nagad VIP রিকোয়েস্ট", color = AmberAlert, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
                 text = {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("নিচের নম্বরে Send Money করে Transaction ID দিন—সাথে সাথে Owner Telegram-এ পৌঁছে যাবে:", color = InkSecondary, fontSize = 11.sp)
+                        Text("পেমেন্ট মাধ্যম বেছে নিয়ে নিচের নম্বরে Send Money করে Transaction ID দিন:", color = InkSecondary, fontSize = 11.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("bKash", "Nagad").forEach { m ->
+                                OutlinedButton(
+                                    onClick = { method = m },
+                                    border = BorderStroke(1.2.dp, if (method == m) ArcCyan else HudBorder),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
+                                ) { Text(m, color = if (method == m) ArcCyan else InkPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                            }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Text("নম্বর: ${ownerNum.value}", color = EmeraldReady, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("$method নম্বর: $activeNumber", color = EmeraldReady, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             TextButton(onClick = {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("Payment Number", ownerNum.value))
-                                Toast.makeText(context, "নম্বর কপি হয়েছে!", Toast.LENGTH_SHORT).show()
+                                cm.setPrimaryClip(ClipData.newPlainText("$method Number", activeNumber))
+                                Toast.makeText(context, "$method নম্বর কপি হয়েছে!", Toast.LENGTH_SHORT).show()
                             }) { Text("কপি", color = ArcCyan) }
                         }
                         if (uiState.licenseStatus.isMaster) {
                             OutlinedTextField(
-                                value = ownerNum.value,
+                                value = activeNumber,
                                 onValueChange = {
-                                    ownerNum.value = it
-                                    ToolsStorage.setOwnerPaymentNumber(context, it)
+                                    if (method == "bKash") {
+                                        bkashNum = it
+                                        ToolsStorage.setOwnerBkashNumber(context, it)
+                                    } else {
+                                        nagadNum = it
+                                        ToolsStorage.setOwnerNagadNumber(context, it)
+                                    }
                                 },
-                                label = { Text("Owner bKash/Nagad নম্বর (এডিট)", fontSize = 11.sp) },
+                                label = { Text("Owner $method নম্বর (এডিট)", fontSize = 11.sp) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("bKash", "Nagad", "Rocket").forEach { m ->
-                                OutlinedButton(
-                                    onClick = { method = m },
-                                    border = BorderStroke(1.dp, if (method == m) ArcCyan else HudBorder),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text(m, color = if (method == m) ArcCyan else InkPrimary, fontSize = 11.sp) }
-                            }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("১ মাস (৯৯৳)", "আজীবন (২৯৯৳)").forEach { p ->

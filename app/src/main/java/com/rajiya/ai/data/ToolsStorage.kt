@@ -45,7 +45,8 @@ object ToolsStorage {
     private const val KEY_WELCOME_NAME = "voice_welcome_name"
     private const val KEY_AD_REWARD_COUNT = "ad_reward_count"
     private const val KEY_AD_REWARD_DATE = "ad_reward_date"
-    private const val KEY_OWNER_BKASH = "owner_bkash_number"
+    private const val KEY_OWNER_BKASH = "owner_bkash_number_v2"
+    private const val KEY_OWNER_NAGAD = "owner_nagad_number_v2"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -90,12 +91,19 @@ object ToolsStorage {
     fun getWelcomeName(context: Context): String =
         prefs(context).getString(KEY_WELCOME_NAME, "Sagor") ?: "Sagor"
 
-    // --- Owner bKash/Nagad Number ---
-    fun getOwnerPaymentNumber(context: Context): String =
-        prefs(context).getString(KEY_OWNER_BKASH, "01608872287") ?: "01608872287"
+    // --- Owner bKash & Nagad Numbers ---
+    fun getOwnerBkashNumber(context: Context): String =
+        prefs(context).getString(KEY_OWNER_BKASH, "01937697314") ?: "01937697314"
 
-    fun setOwnerPaymentNumber(context: Context, number: String) {
+    fun setOwnerBkashNumber(context: Context, number: String) {
         prefs(context).edit().putString(KEY_OWNER_BKASH, number.trim()).apply()
+    }
+
+    fun getOwnerNagadNumber(context: Context): String =
+        prefs(context).getString(KEY_OWNER_NAGAD, "01608872287") ?: "01608872287"
+
+    fun setOwnerNagadNumber(context: Context, number: String) {
+        prefs(context).edit().putString(KEY_OWNER_NAGAD, number.trim()).apply()
     }
 
     // --- Daily Ad Reward Counter ---
