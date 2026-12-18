@@ -59,7 +59,7 @@ fun HolographicAvatarCore(mode: AvatarHologramMode, isSpeaking: Boolean, modifie
                 Canvas(Modifier.fillMaxSize()) { val c = Offset(size.width / 2f, size.height / 2f); val r = min(size.width, size.height) / 2f * 0.75f * pulse; drawCircle(Brush.radialGradient(listOf(Color.White, cyan, Color.Transparent), c, r), r, c) }
             } else {
                 val res = if (mode == AvatarHologramMode.FEMALE) R.drawable.holo_female else R.drawable.holo_male
-                Image(painterResource(res), mode.label, contentScale = ContentScale.Crop, colorFilter = holoMatrix, modifier = Modifier.fillMaxSize())
+                Image(painterResource(res), mode.label, contentScale = ContentScale.Crop, colorFilter = holoMatrix, modifier = Modifier.fillMaxSize().graphicsLayer { val sw = kotlin.math.sin(rot1 * 0.05f); scaleX = pulse * (1.03f + sw * 0.015f); scaleY = pulse * (1.03f - sw * 0.015f); rotationZ = sw * (if (isSpeaking) 2.2f else 1.2f); translationY = kotlin.math.cos(rot2 * 0.05f) * (if (isSpeaking) 5f else 2.5f) })
                 Canvas(Modifier.fillMaxSize()) {
                     drawRect(Brush.radialGradient(listOf(Color.Transparent, Color(0xCC030B12), Color(0xFF02070C)), center, size.minDimension * 0.52f))
                     var y = 0f; while (y < size.height) { drawLine(cyan.copy(0.10f), Offset(0f, y), Offset(size.width, y), 1f); y += 6f }
