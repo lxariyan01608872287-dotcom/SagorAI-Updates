@@ -323,7 +323,7 @@ fun RajiyaNavGraph(
                 border = BorderStroke(1.dp, AmberAlert.copy(alpha = 0.75f))
             ) {
                 Text(
-                    text = "TRIAL $formatted",
+                    text = "",
                     color = AmberAlert,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,

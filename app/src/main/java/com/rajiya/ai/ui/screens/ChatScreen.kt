@@ -931,7 +931,7 @@ private fun ChatBubble(
                 Spacer(Modifier.height(8.dp))
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF0A2436),
+                    color = Color(0xFF050B10),
                     border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(ArcCyan, EmeraldReady))),
                     modifier = Modifier
                         .fillMaxWidth()
