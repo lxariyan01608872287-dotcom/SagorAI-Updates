@@ -313,25 +313,6 @@ fun RajiyaNavGraph(
             val mins = uiState.remainingTrialSeconds / 60L
             val secs = uiState.remainingTrialSeconds % 60L
             val formatted = String.format("%02d:%02d", mins, secs)
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(top = 12.dp, end = 72.dp),
-                shape = RoundedCornerShape(50),
-                color = VoidBlack.copy(alpha = 0.84f),
-                border = BorderStroke(1.dp, AmberAlert.copy(alpha = 0.75f))
-            ) {
-                Text(
-                    text = "",
-                    color = AmberAlert,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                )
-            }
-        }
     }
     }
 }
