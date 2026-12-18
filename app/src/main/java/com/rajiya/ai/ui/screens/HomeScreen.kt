@@ -140,13 +140,13 @@ fun UnusedHud(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 HudTopActionButton(
-                    icon = Icons.Default.Face,
+                    icon = Icons.Rounded.Face,
                     label = "LIVE CAMERA",
                     onClick = onLiveCameraClick,
                     modifier = Modifier.weight(1f)
                 )
                 HudTopActionButton(
-                    icon = Icons.Default.Share,
+                    icon = Icons.Rounded.Share,
                     label = "SHARE SCREEN",
                     onClick = onShareScreenClick,
                     modifier = Modifier.weight(1f)
@@ -263,25 +263,25 @@ fun UnusedHud(
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     HudCircuitButton(
-                        icon = Icons.Default.Star,
+                        icon = Icons.Rounded.Star,
                         label = "MEMORY",
                         accentColor = Color(0xFF00E5FF),
                         onClick = onMemoryClick
                     )
                     HudCircuitButton(
-                        icon = Icons.Default.Email,
+                        icon = Icons.Rounded.Email,
                         label = "CHAT",
                         accentColor = Color(0xFFFF9128),
                         onClick = onChatClick
                     )
                     HudCircuitButton(
-                        icon = Icons.Default.Menu,
+                        icon = Icons.Rounded.Menu,
                         label = "TOOLS",
                         accentColor = Color(0xFF23EB87),
                         onClick = onToolsHubClick
                     )
                     HudCircuitButton(
-                        icon = Icons.Default.Settings,
+                        icon = Icons.Rounded.Settings,
                         label = "SETTING",
                         accentColor = Color(0xFFC8D7E1),
                         onClick = onSettingsClick
@@ -314,7 +314,7 @@ fun UnusedHud(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add,
+                        imageVector = Icons.Rounded.Add,
                         contentDescription = "Floating Overlay",
                         tint = Color(0xFF23EB87),
                         modifier = Modifier.size(20.dp)
@@ -360,7 +360,7 @@ fun UnusedHud(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.PlayArrow,
+                        imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = "Voice Mic",
                         tint = Color(0xFF00E5FF),
                         modifier = Modifier.size(21.dp)
@@ -379,7 +379,7 @@ fun UnusedHud(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.Star,
+                    imageVector = Icons.Rounded.Star,
                     contentDescription = "Morning Brief",
                     tint = Color(0xFFFFC337),
                     modifier = Modifier.size(18.dp)
@@ -545,7 +545,7 @@ private fun HudBottomInfoCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.ArrowForward,
+                    imageVector = Icons.Rounded.ArrowForward,
                     contentDescription = title,
                     tint = Color(0xFFBED7E1),
                     modifier = Modifier.size(15.dp)
