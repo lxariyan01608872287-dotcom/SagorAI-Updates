@@ -1,584 +1,580 @@
 package com.rajiya.ai.ui.screens
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
-import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.runtime.rememberCoroutineScope
-import com.rajiya.ai.data.AppUpdateChecker
-import kotlinx.coroutines.launch
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import android.speech.tts.TextToSpeech
-import com.rajiya.ai.data.BroadcastService
-import com.rajiya.ai.data.ToolsStorage
-import com.rajiya.ai.overlay.FloatingOrbService
-import java.util.Locale
-import com.rajiya.ai.state.AiConnectionStatus
-import com.rajiya.ai.state.RajiyaUiState
-import com.rajiya.ai.ui.components.BackdropTheme
-import com.rajiya.ai.ui.components.JarvisBackdrop
-import com.rajiya.ai.ui.components.premierGlow
-import com.rajiya.ai.ui.components.premierGlowCircle
-import com.rajiya.ai.ui.components.RajiyaCoreOrb
-import com.rajiya.ai.ui.components.WaveVisualizer
-import com.rajiya.ai.ui.theme.AmberAlert
-import com.rajiya.ai.ui.theme.ArcCyan
-import com.rajiya.ai.ui.theme.EmeraldReady
-import com.rajiya.ai.ui.theme.HudBorder
-import com.rajiya.ai.ui.theme.HudSurface
-import com.rajiya.ai.ui.theme.InkPrimary
-import com.rajiya.ai.ui.theme.InkSecondary
-import com.rajiya.ai.ui.theme.ReactorBlue
-import com.rajiya.ai.ui.theme.VoidBlack
+import com.rajiya.ai.ui.components.AvatarHologramMode
+import com.rajiya.ai.ui.components.AvatarModeTogglePill
+import com.rajiya.ai.ui.components.HolographicAvatarCore
 
 @Composable
-fun HomeScreen(
-    uiState: RajiyaUiState,
-    onOpenVoice: () -> Unit,
-    onOpenChat: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenMemory: () -> Unit,
-    onOpenAppStudio: () -> Unit = {},
-    onOpenToolsHub: () -> Unit = {},
-    onOpenAbout: () -> Unit,
-    onQuickPrompt: (String) -> Unit = {},
-    onDismissUpdate: () -> Unit = {}
+fun HomeScreen(uiState: com.rajiya.ai.model.RajiyaUiState, onOpenVoice: () -> Unit, onOpenChat: () -> Unit, onOpenSettings: () -> Unit, onOpenMemory: () -> Unit, onOpenAppStudio: () -> Unit = {}, onOpenToolsHub: () -> Unit = {}, onOpenAbout: () -> Unit = {}, onQuickPrompt: (String) -> Unit = {}, onDismissUpdate: () -> Unit = {}) { var mode by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.rajiya.ai.ui.components.AvatarHologramMode.FEMALE) }; SagorSciFiHomeScreen(isVipActive = false, isSpeaking = false, isListening = false, aiTranscript = "আসসালামু আলাইকুম! সাগর এআই প্রস্তুত।", userTranscript = "", broadcastBannerText = "৪৪+ এআই ও পিডিএফ টুলস চালু আছে", todayTasksSummary = "VIP অটো-সিঙ্ক ও অটো-আপডেট সক্রিয়", avatarMode = mode, onAvatarModeChange = { mode = it }, onLiveCameraClick = onOpenVoice, onShareScreenClick = onOpenVoice, onMemoryClick = onOpenMemory, onChatClick = onOpenChat, onToolsHubClick = onOpenToolsHub, onSettingsClick = onOpenSettings, onOverlayClick = onOpenToolsHub, onStartAiClick = onOpenVoice, onMicClick = onOpenVoice, onMorningBriefClick = { onQuickPrompt("Morning Brief") }, onHeadlinesClick = onOpenToolsHub, onTasksClick = onOpenSettings) }
+@androidx.compose.runtime.Composable
+fun UnusedHud(
+    isVipActive: Boolean,
+    isSpeaking: Boolean,
+    isListening: Boolean,
+    aiTranscript: String,
+    userTranscript: String,
+    broadcastBannerText: String,
+    todayTasksSummary: String,
+    avatarMode: AvatarHologramMode,
+    onAvatarModeChange: (AvatarHologramMode) -> Unit,
+    onLiveCameraClick: () -> Unit,
+    onShareScreenClick: () -> Unit,
+    onMemoryClick: () -> Unit,
+    onChatClick: () -> Unit,
+    onToolsHubClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onOverlayClick: () -> Unit,
+    onStartAiClick: () -> Unit,
+    onMicClick: () -> Unit,
+    onMorningBriefClick: () -> Unit,
+    onHeadlinesClick: () -> Unit,
+    onTasksClick: () -> Unit
 ) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var orbActive by remember { mutableStateOf(FloatingOrbService.isRunning) }
-    var liveOfferBanner by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) {
-        liveOfferBanner = BroadcastService.fetchBroadcast()
-    }
-    LaunchedEffect(Unit) {
-        if (ToolsStorage.isVoiceWelcomeEnabled(context)) {
-            val userName = ToolsStorage.getWelcomeName(context)
-            var tts: TextToSpeech? = null
-            tts = TextToSpeech(context.applicationContext) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    tts?.language = Locale("bn", "BD")
-                    tts?.speak("আসসালামু আলাইকুম $userName, আজ কীভাবে সাহায্য করতে পারি?", TextToSpeech.QUEUE_FLUSH, null, "welcome_tts")
-                }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF050B10))
+    ) {
+        // Sci-Fi Cyber Grid Background
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val step = 34.dp.toPx()
+            val gridColor = Color(0xFF0E343E).copy(alpha = 0.55f)
+            var x = 0f
+            while (x <= size.width) {
+                drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                x += step
+            }
+            var y = 0f
+            while (y <= size.height) {
+                drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                y += step
             }
         }
-    }
 
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                orbActive = FloatingOrbService.isRunning
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    JarvisBackdrop(theme = BackdropTheme.ROYAL_AURORA) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // 1. Top Brand & VIP / 44+ Tools Status Header
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xEB0A1620))
+                    .border(1.dp, Color(0xFF00E5FF).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    val installedVer = remember(context) {
-                        runCatching {
-                            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "2.6.8"
-                        }.getOrDefault("2.6.8")
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "SAGOR AI",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = ArcCyan
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = HudSurface.copy(alpha = 0.85f),
-                            border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.55f))
-                        ) {
-                            Text(
-                                text = "v$installedVer",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = ArcCyan,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    ConnectionBadge(status = uiState.connectionStatus)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "SAGOR AI",
+                        color = Color(0xFF00E5FF),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.sp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "v2.8.4",
+                        color = Color(0xFF8CC8DC),
+                        fontSize = 12.sp
+                    )
                 }
-
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isVipActive) Color(0xFF261C0C) else Color(0xFF10242E))
+                        .border(
+                            1.dp,
+                            if (isVipActive) Color(0xFFFFC341) else Color(0xFF00E5FF),
+                            RoundedCornerShape(12.dp)
+                        )
+                        .clickable { onToolsHubClick() }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = if (isVipActive) "VIP ACTIVE | 44+ TOOLS" else "FREE MODE | 44+ TOOLS",
+                        color = if (isVipActive) Color(0xFFFFD25A) else Color(0xFF00E5FF),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            // 2. Top Action Row: LIVE CAMERA & SHARE SCREEN
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HudTopActionButton(
+                    icon = Icons.Rounded.PhotoCamera,
+                    label = "LIVE CAMERA",
+                    onClick = onLiveCameraClick,
+                    modifier = Modifier.weight(1f)
+                )
+                HudTopActionButton(
+                    icon = Icons.Rounded.ScreenShare,
+                    label = "SHARE SCREEN",
+                    onClick = onShareScreenClick,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // 3. Live Transcript Box (SAGOR AI vs YOU)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xF00A1118))
+                    .border(1.2.dp, Color(0xFF204A58), RoundedCornerShape(18.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "TRANSCRIPT",
+                    color = Color(0xFFC3DCE6),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "SAGOR AI",
+                        color = Color(0xFF00E5FF),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "YOU",
+                        color = Color(0xFF9EBBC6),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    text = aiTranscript.ifBlank { "আসসালামু আলাইকুম! কথা বলতে START AI চাপুন বা নিচে টুলস খুলুন।" },
+                    color = Color(0xFFEBF8FC),
+                    fontSize = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (userTranscript.isNotBlank()) {
+                    Text(
+                        text = userTranscript,
+                        color = Color(0xFF8CE1FA),
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.End)
+                    )
+                }
+            }
+
+            // 4. Segmented Toggle Pill: Orb | Female | Male
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                AvatarModeTogglePill(
+                    selectedMode = avatarMode,
+                    onModeSelected = onAvatarModeChange
+                )
+            }
+
+            // 5. Center Circuit Hub: Left 4 Neon HUD Buttons + Glowing Circuit Traces + Right Hologram Avatar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(248.dp)
+            ) {
+                // Neon Circuit Lines connecting Left Buttons to Right Hologram Circle
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val leftEnd = size.width * 0.41f
+                    val elbowX = size.width * 0.49f
+                    val targetX = size.width * 0.56f
+                    val colors = listOf(
+                        Color(0xFF00E5FF),
+                        Color(0xFFFF9128),
+                        Color(0xFF23EB87),
+                        Color(0xFFC8D7E1)
+                    )
+                    val startYs = listOf(0.13f, 0.38f, 0.63f, 0.88f)
+                    val endYs = listOf(0.32f, 0.44f, 0.56f, 0.68f)
+
+                    for (i in 0 until 4) {
+                        val sy = size.height * startYs[i]
+                        val ey = size.height * endYs[i]
+                        val path = Path().apply {
+                            moveTo(leftEnd, sy)
+                            lineTo(elbowX, sy)
+                            lineTo(targetX, ey)
+                        }
+                        drawPath(
+                            path = path,
+                            color = colors[i].copy(alpha = 0.28f),
+                            style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        drawPath(
+                            path = path,
+                            color = colors[i],
+                            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+                }
+
+                // Left 4 Stacked Chamfered HUD Buttons
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth(0.42f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    HudCircuitButton(
+                        icon = Icons.Rounded.Psychology,
+                        label = "MEMORY",
+                        accentColor = Color(0xFF00E5FF),
+                        onClick = onMemoryClick
+                    )
+                    HudCircuitButton(
+                        icon = Icons.Rounded.ChatBubbleOutline,
+                        label = "CHAT",
+                        accentColor = Color(0xFFFF9128),
+                        onClick = onChatClick
+                    )
+                    HudCircuitButton(
+                        icon = Icons.Rounded.GridView,
+                        label = "TOOLS",
+                        accentColor = Color(0xFF23EB87),
+                        onClick = onToolsHubClick
+                    )
+                    HudCircuitButton(
+                        icon = Icons.Rounded.Settings,
+                        label = "SETTING",
+                        accentColor = Color(0xFFC8D7E1),
+                        onClick = onSettingsClick
+                    )
+                }
+
+                // Right Circular Holographic Avatar (Orb / Female / Male)
+                HolographicAvatarCore(
+                    mode = avatarMode,
+                    isSpeaking = isSpeaking,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(214.dp)
+                )
+            }
+
+            // 6. Action Bar Below Hologram: Overlay + START AI + Mic
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
                         .clip(CircleShape)
-                        .background(HudSurface.copy(alpha = 0.8f))
-                        .border(1.dp, HudBorder, CircleShape)
-                        .clickable(onClick = onOpenAbout),
+                        .background(Color(0xFF0C221C))
+                        .border(1.5.dp, Color(0xFF23EB87), CircleShape)
+                        .clickable { onOverlayClick() },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Info,
-                        contentDescription = "About SAGOR AI",
-                        tint = ArcCyan,
+                        imageVector = Icons.Rounded.PictureInPictureAlt,
+                        contentDescription = "Floating Overlay",
+                        tint = Color(0xFF23EB87),
                         modifier = Modifier.size(20.dp)
                     )
                 }
-            }
 
-            if (liveOfferBanner.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF281808).copy(alpha = 0.94f),
-                    border = BorderStroke(1.2.dp, AmberAlert),
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .premierGlow(AmberAlert, cornerRadius = 14.dp)
-                        .clickable { onOpenToolsHub() }
+                        .clip(CutCornerShape(12.dp))
+                        .background(if (isListening) Color(0xFF103848) else Color(0xFF0A1C26))
+                        .border(1.8.dp, Color(0xFF00E5FF), CutCornerShape(12.dp))
+                        .clickable { onStartAiClick() }
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "📢 $liveOfferBanner",
-                            color = AmberAlert,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = " ✕",
-                            color = InkSecondary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clickable { liveOfferBanner = "" }
-                                .padding(start = 8.dp)
-                        )
-                    }
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(if (isListening) Color(0xFF23EB87) else Color(0xFF00E5FF))
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isListening) "LISTENING..." else "START AI",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF0C1C24))
+                        .border(1.5.dp, Color(0xFF237382), CircleShape)
+                        .clickable { onMicClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Mic,
+                        contentDescription = "Voice Mic",
+                        tint = Color(0xFF00E5FF),
+                        modifier = Modifier.size(21.dp)
+                    )
                 }
             }
 
-            Spacer(Modifier.weight(1f))
-
-            Box(
+            // 7. Morning Brief Pill
+            Row(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .clickable(onClick = onOpenVoice),
-                contentAlignment = Alignment.Center
-            ) {
-                RajiyaCoreOrb(orbSize = 230.dp)
-            }
-
-            Spacer(Modifier.height(20.dp))
-
-            Text(
-                text = uiState.voiceState.label,
-                style = MaterialTheme.typography.titleMedium,
-                color = InkPrimary
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = uiState.statusDetail,
-                style = MaterialTheme.typography.bodyMedium,
-                color = InkSecondary,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(Modifier.height(22.dp))
-            WaveVisualizer()
-            Spacer(Modifier.height(16.dp))
-            val memCount = uiState.personalMemories.size + uiState.dailyRoutines.size
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .background(Color(0xFF10221C))
+                    .border(1.2.dp, Color(0xFF2D7355), CircleShape)
+                    .clickable { onMorningBriefClick() }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = HudSurface.copy(alpha = 0.82f),
-                    border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.45f)),
-                    modifier = Modifier
-                        .premierGlow(ArcCyan, cornerRadius = 50.dp)
-                        .clickable(onClick = onOpenMemory)
-                ) {
-                    Text(
-                        text = if (memCount > 0) "MEMORY ($memCount)" else "MEMORY & ROUTINE",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ArcCyan,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (orbActive) EmeraldReady.copy(alpha = 0.18f) else HudSurface.copy(alpha = 0.82f),
-                    border = BorderStroke(
-                        1.dp,
-                        if (orbActive) EmeraldReady else ArcCyan.copy(alpha = 0.45f)
-                    ),
-                    modifier = Modifier
-                        .premierGlow(if (orbActive) EmeraldReady else ArcCyan, cornerRadius = 50.dp)
-                        .clickable {
-                        if (!Settings.canDrawOverlays(context)) {
-                            Toast.makeText(
-                                context,
-                                "Allow 'Display over other apps' for SAGOR AI",
-                                Toast.LENGTH_LONG
-                            ).show()
-                            val intent = Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${context.packageName}")
-                            )
-                            context.startActivity(intent)
-                        } else if (orbActive) {
-                            FloatingOrbService.stop(context)
-                            orbActive = false
-                        } else {
-                            FloatingOrbService.start(context)
-                            orbActive = true
-                        }
-                    }
-                ) {
-                    Text(
-                        text = if (orbActive) "FLOATING ORB: ON" else "FLOATING ORB: OFF",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (orbActive) EmeraldReady else ArcCyan,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color(0xFF0A2436),
-                    border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(ArcCyan, EmeraldReady))),
-                    modifier = Modifier
-                        .premierGlow(ArcCyan, cornerRadius = 50.dp)
-                        .clickable(onClick = onOpenAppStudio)
-                ) {
-                    Text(
-                        text = "🚀 APP STUDIO (${uiState.builtApps.size})",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = ArcCyan,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color(0xFF281808),
-                    border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(AmberAlert, ArcCyan))),
-                    modifier = Modifier
-                        .premierGlow(AmberAlert, cornerRadius = 50.dp)
-                        .clickable(onClick = onOpenToolsHub)
-                ) {
-                    Text(
-                        text = "⚡ TOOLS HUB (44+)",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = AmberAlert,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
-            ) {
-                listOf(
-                    "🎨 লোগো" to "একটি আকর্ষণীয় আধুনিক 3D লোগো বানিয়ে দাও",
-                    "🖼️ ছবি" to "একটি সুন্দর প্রকৃতির দৃশ্য তৈরি করে দাও",
-                    "🌐 অনুবাদ" to "বাংলা থেকে ইংরেজি অনুবাদ করতে সাহায্য করো",
-                    "💡 আইডিয়া" to "নতুন একটি লাভজনক অনলাইন বিজনেস আইডিয়া দাও"
-                ).forEach { (label, prompt) ->
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = HudSurface.copy(alpha = 0.72f),
-                        border = BorderStroke(1.dp, ArcCyan.copy(alpha = 0.45f)),
-                        modifier = Modifier.clickable { onQuickPrompt(prompt) }
-                    ) {
-                        Text(
-                            text = label,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = InkPrimary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.weight(1f))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HudActionCircle(
-                    icon = Icons.Filled.Email,
-                    label = "CHAT",
-                    onClick = onOpenChat
+                Icon(
+                    imageVector = Icons.Rounded.WbSunny,
+                    contentDescription = "Morning Brief",
+                    tint = Color(0xFFFFC337),
+                    modifier = Modifier.size(18.dp)
                 )
-                VoiceActivationOrbButton(onClick = onOpenVoice)
-                HudActionCircle(
-                    icon = Icons.Filled.Settings,
-                    label = "SETTINGS",
-                    onClick = onOpenSettings
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Morning Brief",
+                    color = Color(0xFFEBF8F2),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
-        }
 
-        val updateInfo = uiState.availableUpdate
-        if (updateInfo != null) {
-            val updateScope = rememberCoroutineScope()
-            var isDownloadingUpdate by remember { mutableStateOf(false) }
-            var downloadPct by remember { mutableStateOf(0) }
-            var downloadError by remember { mutableStateOf<String?>(null) }
-
-            AlertDialog(
-                onDismissRequest = { if (!isDownloadingUpdate) onDismissUpdate() },
-                containerColor = HudSurface,
-                titleContentColor = ArcCyan,
-                textContentColor = InkPrimary,
-                title = {
-                    Text(
-                        text = "New Update Available",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = ArcCyan
-                    )
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "SAGOR AI v${updateInfo.versionName}",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = EmeraldReady
-                        )
-                        Text(
-                            text = updateInfo.notes.ifBlank {
-                                "A new version of SAGOR AI is ready to download and install."
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = InkSecondary
-                        )
-                        if (isDownloadingUpdate) {
-                            Spacer(Modifier.height(4.dp))
-                            LinearProgressIndicator(
-                                progress = { (downloadPct / 100f).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = ArcCyan,
-                                trackColor = HudBorder.copy(alpha = 0.4f)
-                            )
-                            Text(
-                                text = "Downloading update... $downloadPct%",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = ArcCyan
-                            )
-                        }
-                        if (!downloadError.isNullOrBlank()) {
-                            Text(
-                                text = downloadError!!,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = AmberAlert
-                            )
-                        }
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        enabled = !isDownloadingUpdate,
-                        onClick = {
-                            downloadError = null
-                            isDownloadingUpdate = true
-                            downloadPct = 0
-                            updateScope.launch {
-                                val res = AppUpdateChecker.downloadAndInstallUpdate(
-                                    context = context,
-                                    apkUrl = updateInfo.apkUrl,
-                                    onProgress = { pct -> downloadPct = pct }
-                                )
-                                isDownloadingUpdate = false
-                                res.onSuccess {
-                                    onDismissUpdate()
-                                }.onFailure { err ->
-                                    downloadError = err.message ?: "Download failed"
-                                }
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ArcCyan,
-                            contentColor = VoidBlack
-                        )
-                    ) {
-                        Text("Download Update", fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = onDismissUpdate) {
-                        Text("Later", color = InkSecondary)
-                    }
-                }
-            )
+            // 8. Bottom Dual Cards: TODAY HEADLINES (Broadcast Offer) & TODAY TASKS (VIP Sync & Tools)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HudBottomInfoCard(
+                    title = "TODAY HEADLINES",
+                    subtitle = broadcastBannerText.ifBlank { "৪৪+ এআই ও পিডিএফ টুলস চালু আছে" },
+                    accentColor = Color(0xFF00E5FF),
+                    showProgress = false,
+                    onClick = onHeadlinesClick,
+                    modifier = Modifier.weight(1f)
+                )
+                HudBottomInfoCard(
+                    title = "TODAY TASKS",
+                    subtitle = todayTasksSummary.ifBlank { "VIP অটো-সিঙ্ক ও ব্যাকআপ সক্রিয়" },
+                    accentColor = Color(0xFF00E5FF),
+                    showProgress = true,
+                    onClick = onTasksClick,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun ConnectionBadge(status: AiConnectionStatus) {
-    val dotColor = when (status) {
-        AiConnectionStatus.READY -> EmeraldReady
-        AiConnectionStatus.API_KEY_REQUIRED -> AmberAlert
-        AiConnectionStatus.CONNECTING -> ArcCyan
-        AiConnectionStatus.ERROR -> Color(0xFFFF5252)
-        AiConnectionStatus.DISCONNECTED -> InkSecondary
-    }
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = HudSurface.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, HudBorder)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-            Spacer(Modifier.width(7.dp))
-            Text(
-                text = status.label,
-                style = MaterialTheme.typography.labelSmall,
-                color = InkSecondary
-            )
-        }
-    }
-}
-
-@Composable
-private fun VoiceActivationOrbButton(onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(86.dp)
-            .premierGlowCircle(ArcCyan)
-            .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(ArcCyan, ReactorBlue)))
-            .border(2.dp, InkPrimary.copy(alpha = 0.45f), CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
+private fun HudTopActionButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(CutCornerShape(12.dp))
+            .background(Color(0xF00B171F))
+            .border(1.2.dp, Color(0xFF235F6E), CutCornerShape(12.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
     ) {
         Icon(
-            imageVector = Icons.Filled.PlayArrow,
-            contentDescription = "Activate Voice Assistant",
-            tint = VoidBlack,
-            modifier = Modifier.size(38.dp)
+            imageVector = icon,
+            contentDescription = label,
+            tint = Color(0xFFDCF0F8),
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = label,
+            color = Color(0xFFEBF8FC),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.6.sp
         )
     }
 }
 
 @Composable
-private fun HudActionCircle(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .premierGlowCircle(ArcCyan)
-                .clip(CircleShape)
-                .background(HudSurface.copy(alpha = 0.85f))
-                .border(1.dp, ArcCyan.copy(alpha = 0.45f), CircleShape)
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = ArcCyan,
-                modifier = Modifier.size(24.dp)
+private fun HudCircuitButton(
+    icon: ImageVector,
+    label: String,
+    accentColor: Color,
+    onClick: () -> Unit
+) {
+    val shape = CutCornerShape(topEnd = 14.dp, bottomEnd = 14.dp, topStart = 6.dp, bottomStart = 6.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(shape)
+            .background(Color(0xF20B161E))
+            .border(1.4.dp, accentColor.copy(alpha = 0.85f), shape)
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF081218))
+                    .border(1.dp, accentColor.copy(alpha = 0.8f), RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = accentColor,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = label,
+                color = accentColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+        )
+    }
+}
+
+@Composable
+private fun HudBottomInfoCard(
+    title: String,
+    subtitle: String,
+    accentColor: Color,
+    showProgress: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .height(126.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xF20B121A))
+            .border(1.2.dp, Color(0xFF224855), RoundedCornerShape(18.dp))
+            .clickable { onClick() }
+            .padding(12.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                color = Color(0xFFEBF8FC),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF18242E)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = title,
+                    tint = Color(0xFFBED7E1),
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+        }
+        if (showProgress) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF182630))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.55f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
+            }
+        }
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = InkSecondary
+            text = subtitle,
+            color = Color(0xFF9BB9C3),
+            fontSize = 12.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
