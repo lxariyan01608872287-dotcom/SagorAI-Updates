@@ -11,8 +11,8 @@ android {
         applicationId = "com.rajiya.ai"
         minSdk = 26
         targetSdk = 34
-        versionCode = 85
-        versionName = "2.8.9"
+        versionCode = 86
+        versionName = "2.8.10"
     }
 
     signingConfigs {

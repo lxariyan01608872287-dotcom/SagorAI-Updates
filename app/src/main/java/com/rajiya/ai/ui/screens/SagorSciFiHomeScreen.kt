@@ -106,7 +106,7 @@ fun SagorSciFiHomeScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "v2.8.9",
+                        text = "v2.8.10",
                         color = Color(0xFF8CC8DC),
                         fontSize = 12.sp
                     )
