@@ -18,7 +18,7 @@ import com.rajiya.ai.ui.components.*
 fun VoiceScreen(uiState: RajiyaUiState, onStartLiveSession: () -> Unit, onStopLiveSession: () -> Unit, onToggleScreenShare: () -> Unit, onToggleTranslatorMode: () -> Unit = {}, onSelectTranslatorLang: (String) -> Unit = {}, onToggleAutoReadNotif: () -> Unit = {}, onToggleWakeWord: () -> Unit = {}, onInterruptSpeaking: () -> Unit, onClearError: () -> Unit, onAppBackgrounded: () -> Unit, onOpenChat: () -> Unit, onOpenSettings: () -> Unit, onBack: () -> Unit) {
     var mode by remember { mutableStateOf(AvatarHologramMode.FEMALE) }
     val cyan = Color(0xFF00E5FF); val gold = Color(0xFFFFB74D); val green = Color(0xFF00E676); val red = Color(0xFFFF5252); val card = Color(0xFF08141E).copy(alpha = 0.88f)
-    val live = uiState.isListening || uiState.isSpeaking
+    val live = uiState.voiceAudioLevel > 0.04f || uiState.voiceOutputTranscript.isNotBlank()
     Box(Modifier.fillMaxSize().background(Color(0xFF050B10))) {
         Canvas(Modifier.fillMaxSize()) {
             val s = 34.dp.toPx(); val g = Color(0xFF0E343E).copy(alpha = 0.55f)
@@ -41,17 +41,10 @@ fun VoiceScreen(uiState: RajiyaUiState, onStartLiveSession: () -> Unit, onStopLi
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card).border(1.dp, cyan.copy(alpha = 0.45f), RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("LIVE TRANSCRIPT", color = Color(0xFFB0BEC5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text("SAGOR AI: " + uiState.aiResponse.ifBlank { "আসসালামু আলাইকুম! সাগর এআই লাইভ প্রস্তুত, কথা বলুন..." }, color = Color.White, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                if (uiState.transcribedText.isNotBlank()) { Text("YOU: " + uiState.transcribedText, color = gold, fontSize = 12.sp, maxLines = 2) }
+                Text("SAGOR AI: " + uiState.voiceOutputTranscript.ifBlank { "আসসালামু আলাইকুম! সাগর এআই লাইভ প্রস্তুত, কথা বলুন..." }, color = Color.White, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                if (uiState.voiceInputTranscript.isNotBlank()) { Text("YOU: " + uiState.voiceInputTranscript, color = gold, fontSize = 12.sp, maxLines = 2) }
             }
-            Row(Modifier.align(Alignment.End).clip(RoundedCornerShape(12.dp)).background(card).border(1.dp, cyan.copy(alpha = 0.4f), RoundedCornerShape(12.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                AvatarHologramMode.values().forEach { m ->
-                    val sel = mode == m
-                    Box(Modifier.clip(RoundedCornerShape(8.dp)).background(if (sel) cyan.copy(alpha = 0.18f) else Color.Transparent).border(if (sel) 1.dp else 0.dp, if (sel) gold else Color.Transparent, RoundedCornerShape(8.dp)).clickable { mode = m }.padding(horizontal = 12.dp, vertical = 5.dp)) {
-                        Text(m.label, color = if (sel) Color.White else Color(0xFF90A4AE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { AvatarModeTogglePill(mode, { mode = it }) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(0.42f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(Triple("CHAT", gold, onOpenChat), Triple("TRANSLATE", green, onToggleTranslatorMode), Triple("STOP VOICE", cyan, onInterruptSpeaking), Triple("SETTING", Color(0xFFB0BEC5), onOpenSettings)).forEach { (lbl, col, fn) ->
@@ -60,7 +53,7 @@ fun VoiceScreen(uiState: RajiyaUiState, onStartLiveSession: () -> Unit, onStopLi
                         }
                     }
                 }
-                Box(Modifier.weight(0.58f), contentAlignment = Alignment.Center) { HolographicAvatarHUD(mode, uiState.isSpeaking, uiState.isListening, size = 200.dp) }
+                Box(Modifier.weight(0.58f), contentAlignment = Alignment.Center) { HolographicAvatarCore(mode, live, Modifier.size(200.dp)) }
             }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(card).border(1.2.dp, cyan.copy(alpha = 0.65f), RoundedCornerShape(16.dp)).padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (live) green.copy(alpha = 0.22f) else cyan.copy(alpha = 0.22f)).border(1.2.dp, if (live) green else cyan, RoundedCornerShape(12.dp)).clickable { onStartLiveSession() }.padding(horizontal = 16.dp, vertical = 10.dp)) {
