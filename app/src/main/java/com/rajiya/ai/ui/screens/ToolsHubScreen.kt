@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -415,7 +414,7 @@ fun ToolsHubScreen(
                 contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                androidx.compose.foundation.lazy.grid.items(filteredTools, key = { it.id }) { tool ->
+                items(filteredTools, key = { it.id }) { tool ->
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = HudSurface.copy(alpha = 0.85f),
