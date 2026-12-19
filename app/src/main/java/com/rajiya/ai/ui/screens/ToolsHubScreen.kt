@@ -35,7 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -410,12 +410,12 @@ fun ToolsHubScreen(
             Spacer(Modifier.height(10.dp))
 
             // Tools List
-            LazyColumn(
+            LazyVerticalGrid(columns=GridCells.Fixed(2),horizontalArrangement=Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(filteredTools, key = { it.id }) { tool ->
+                androidx.compose.foundation.lazy.grid.items(filteredTools, key = { it.id }) { tool ->
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = HudSurface.copy(alpha = 0.85f),
