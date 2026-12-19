@@ -23,7 +23,7 @@ enum class AvatarHologramMode(val label: String) { ORB("Orb"), FEMALE("Female"),
 
 @Composable
 fun AvatarModeTogglePill(selectedMode: AvatarHologramMode, onModeSelected: (AvatarHologramMode) -> Unit, modifier: Modifier = Modifier) {
-    val cyan = Color(0xFF00E5FF); val gold = Color(0xFFFFB74D)
+    val cyan = Color(0xFFFFD56B); val gold = Color(0xFFFFA726)
     Row(modifier.clip(RoundedCornerShape(50)).background(Color(0xFF08141E)).border(1.dp, cyan.copy(0.45f), RoundedCornerShape(50)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         AvatarHologramMode.values().forEach { m ->
             val sel = m == selectedMode
@@ -40,11 +40,11 @@ fun HolographicAvatarCore(mode: AvatarHologramMode, isSpeaking: Boolean, modifie
     val rot1 by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(if (isSpeaking) 7000 else 18000, easing = LinearEasing)), label = "r1")
     val rot2 by inf.animateFloat(360f, 0f, infiniteRepeatable(tween(13000, easing = LinearEasing)), label = "r2")
     val pulse by inf.animateFloat(0.94f, if (isSpeaking) 1.07f else 1.01f, infiniteRepeatable(tween(if (isSpeaking) 450 else 1400), RepeatMode.Reverse), label = "p")
-    val cyan = Color(0xFF00E5FF); val gold = Color(0xFFFFB74D)
+    val cyan = Color(0xFFFFD56B); val gold = Color(0xFFFFA726)
     val holoMatrix = remember { ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
-        0.10f, 0.25f, 0.15f, 0f, -15f,
-        0.25f, 0.85f, 0.55f, 0f, 5f,
-        0.35f, 0.95f, 0.85f, 0f, 20f,
+        0.42f, 0.55f, 0.22f, 0f, 20f,
+        0.32f, 0.42f, 0.16f, 0f, 8f,
+        0.08f, 0.14f, 0.10f, 0f, -16f,
         0f, 0f, 0f, 1f, 0f
     ))) }
     Box(modifier.size(214.dp), contentAlignment = Alignment.Center) {
