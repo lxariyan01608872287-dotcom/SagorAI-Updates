@@ -37,7 +37,7 @@ fun AvatarModeTogglePill(selectedMode: AvatarHologramMode, onModeSelected: (Avat
 @Composable
 fun HolographicAvatarCore(mode: AvatarHologramMode, isSpeaking: Boolean, modifier: Modifier = Modifier) {
     val inf = rememberInfiniteTransition(label = "hud")
-    val rot1 by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(if (isSpeaking) 7000 else 18000, easing = LinearEasing)), label = "r1")
+    val rot1 by inf.animateFloat(0f, 360f, infiniteRepeatable(tween(if (isSpeaking) 3600 else 10000, easing = LinearEasing)), label = "r1")
     val rot2 by inf.animateFloat(360f, 0f, infiniteRepeatable(tween(13000, easing = LinearEasing)), label = "r2")
     val pulse by inf.animateFloat(0.94f, if (isSpeaking) 1.07f else 1.01f, infiniteRepeatable(tween(if (isSpeaking) 450 else 1400), RepeatMode.Reverse), label = "p")
     val cyan = Color(0xFFFFD56B); val gold = Color(0xFFFFA726)
