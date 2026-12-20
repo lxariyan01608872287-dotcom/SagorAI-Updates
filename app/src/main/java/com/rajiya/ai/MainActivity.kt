@@ -13,6 +13,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rajiya.ai.navigation.RajiyaNavGraph
 import com.rajiya.ai.ui.theme.RajiyaTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import com.rajiya.ai.ui.components.SagorSplashIntro
 
 class MainActivity : ComponentActivity() {
 
@@ -27,12 +32,16 @@ class MainActivity : ComponentActivity() {
         consumeLaunchIntent(intent)
         setContent {
             RajiyaTheme {
-                RajiyaNavGraph(
+                var showSplash by remember { mutableStateOf(true) }
+                Box(Modifier.fillMaxSize()) {
+                    RajiyaNavGraph(
                     launchDestination = launchDestination,
                     launchNonce = launchNonce,
                     sharedMediaUri = sharedMediaUri,
                     sharedMediaNonce = sharedMediaNonce
-                )
+                    )
+                    if (showSplash) SagorSplashIntro { showSplash = false }
+                }
             }
         }
     }
