@@ -1,6 +1,6 @@
 {
-  "versionCode": 97,
-  "versionName": "2.8.21",
+  "versionCode": 98,
+  "versionName": "2.8.22",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "changelog": "v2.8.21: Real Live Camera Vision (Camera2 + Gemini Live sendVideoFrame), CAMERA Permission & Upgraded Live Circuit UI"
+  "changelog": "v2.8.22: New Glowing SAGOR AI Hooded Logo as App Launcher Icon & Splash Intro Animation"
 }
