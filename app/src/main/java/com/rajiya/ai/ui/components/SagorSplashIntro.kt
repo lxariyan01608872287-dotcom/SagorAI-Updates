@@ -78,7 +78,7 @@ fun SagorSplashIntro(onDone: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    painterResource(R.drawable.holo_female),
+                    painterResource(R.drawable.sagor_logo),
                     contentDescription = "SAGOR AI",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
