@@ -1,5 +1,9 @@
 package com.rajiya.ai.ui.components
 
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.os.Build
+import android.widget.ImageView
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -17,6 +21,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.viewinterop.AndroidView
 import com.rajiya.ai.R
 import kotlin.math.PI
 import kotlin.math.cos
@@ -237,23 +242,54 @@ fun HolographicAvatarCore(
                     }
                 }
             } else {
-                val res = if (mode == AvatarHologramMode.FEMALE) R.drawable.holo_female else R.drawable.holo_male
-                // Alive breathing & subtle floating silhouette motion
-                Image(
-                    painter = painterResource(res),
-                    contentDescription = mode.label,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val sw = sin(rot1 * 0.035f)
-                            scaleX = pulse * (1.04f + sw * 0.012f)
-                            scaleY = pulse * (1.04f - sw * 0.012f)
-                            rotationZ = sw * (if (isSpeaking) 1.6f else 0.7f)
-                            translationY = cos(rot2 * 0.035f) * (if (isSpeaking) 4.2f else 2.2f)
-                            alpha = 0.92f + shimmer * 0.08f
+                val staticRes = if (mode == AvatarHologramMode.FEMALE) R.drawable.holo_female else R.drawable.holo_male
+                val gifRes = if (mode == AvatarHologramMode.FEMALE) R.drawable.holo_female_hair else R.drawable.holo_male_hair
+                val avatarModifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val sw = sin(rot1 * 0.035f)
+                        scaleX = pulse * (1.03f + sw * 0.01f)
+                        scaleY = pulse * (1.03f - sw * 0.01f)
+                        rotationZ = sw * (if (isSpeaking) 1.4f else 0.5f)
+                        translationY = cos(rot2 * 0.035f) * (if (isSpeaking) 3.8f else 1.8f)
+                        alpha = 0.94f + shimmer * 0.06f
+                    }
+
+                // Real looping animated GIF via native Android ImageDecoder (API 28+, zero extra libraries)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    AndroidView(
+                        modifier = avatarModifier,
+                        factory = { ctx ->
+                            ImageView(ctx).apply {
+                                scaleType = ImageView.ScaleType.CENTER_CROP
+                            }
+                        },
+                        update = { imageView ->
+                            if (imageView.tag != gifRes) {
+                                imageView.tag = gifRes
+                                try {
+                                    val src = ImageDecoder.createSource(imageView.context.resources, gifRes)
+                                    val drawable = ImageDecoder.decodeDrawable(src)
+                                    imageView.setImageDrawable(drawable)
+                                    if (drawable is AnimatedImageDrawable) {
+                                        drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                                        drawable.start()
+                                    }
+                                } catch (_: Throwable) {
+                                    imageView.setImageResource(staticRes)
+                                }
+                            }
                         }
-                )
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(staticRes),
+                        contentDescription = mode.label,
+                        contentScale = ContentScale.Crop,
+                        modifier = avatarModifier
+                    )
+                }
+
                 // Deep smooth radial vignette so edges melt seamlessly into pitch black
                 Canvas(Modifier.fillMaxSize()) {
                     val r = size.minDimension * 0.52f

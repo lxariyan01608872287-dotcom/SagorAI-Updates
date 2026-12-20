@@ -1,6 +1,6 @@
 {
-  "versionCode": 100,
-  "versionName": "2.8.24",
+  "versionCode": 101,
+  "versionName": "2.8.25",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "changelog": "v2.8.24: Fixed adaptive launcher icon inset so full SAGOR AI logo fits cleanly"
+  "changelog": "v2.8.25: Live looping animated hair GIFs for Female & Male hologram avatars"
 }
