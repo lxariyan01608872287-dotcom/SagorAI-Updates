@@ -1,6 +1,6 @@
 {
-  "versionCode": 99,
-  "versionName": "2.8.23",
+  "versionCode": 100,
+  "versionName": "2.8.24",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "changelog": "v2.8.23: New Matching Misty Cyan Female & Male Hologram Avatars"
+  "changelog": "v2.8.24: Fixed adaptive launcher icon inset so full SAGOR AI logo fits cleanly"
 }
