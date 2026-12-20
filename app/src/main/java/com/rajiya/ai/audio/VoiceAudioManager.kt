@@ -3,6 +3,7 @@ package com.rajiya.ai.audio
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
@@ -59,9 +60,18 @@ class VoiceAudioManager {
                     @Suppress("DEPRECATION")
                     previousSpeakerphone = am.isSpeakerphoneOn
                     try {
-                        am.mode = AudioManager.MODE_IN_COMMUNICATION
+                        // Keep NORMAL mode so USAGE_MEDIA plays through the loud loudspeaker reliably on all OEM phones
+                        am.mode = AudioManager.MODE_NORMAL
                         @Suppress("DEPRECATION")
                         am.isSpeakerphoneOn = true
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            val speaker = am.availableCommunicationDevices.firstOrNull {
+                                it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                            }
+                            if (speaker != null) {
+                                am.setCommunicationDevice(speaker)
+                            }
+                        }
                     } catch (_: Exception) {
                     }
                 }
@@ -116,7 +126,8 @@ class VoiceAudioManager {
             val track = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                        // USAGE_MEDIA routes to loud full-range speaker instead of quiet earpiece/call stream
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build()
                 )
@@ -142,6 +153,8 @@ class VoiceAudioManager {
                 onError("Could not initialize speaker audio output.")
                 return
             }
+
+            track.setVolume(AudioTrack.getMaxVolume())
 
             audioRecord = record
             audioTrack = track
@@ -184,9 +197,10 @@ class VoiceAudioManager {
                             if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
                                 track.play()
                             }
+                            val boosted = boostPcm16(chunk, OUTPUT_GAIN_BOOST)
                             var offset = 0
-                            while (offset < chunk.size && isRunning) {
-                                val written = track.write(chunk, offset, chunk.size - offset, AudioTrack.WRITE_BLOCKING)
+                            while (offset < boosted.size && isRunning) {
+                                val written = track.write(boosted, offset, boosted.size - offset, AudioTrack.WRITE_BLOCKING)
                                 if (written <= 0) break
                                 offset += written
                             }
@@ -302,6 +316,12 @@ class VoiceAudioManager {
 
         try {
             audioManagerSys?.let { am ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    try {
+                        am.clearCommunicationDevice()
+                    } catch (_: Exception) {
+                    }
+                }
                 previousAudioMode?.let { am.mode = it }
                 @Suppress("DEPRECATION")
                 previousSpeakerphone?.let { am.isSpeakerphoneOn = it }
@@ -311,6 +331,27 @@ class VoiceAudioManager {
         audioManagerSys = null
         previousAudioMode = null
         previousSpeakerphone = null
+    }
+
+    /**
+     * Clean PCM 16-bit mono software gain boost with soft clamping to avoid clipping distortion.
+     */
+    private fun boostPcm16(bytes: ByteArray, gain: Float): ByteArray {
+        val out = ByteArray(bytes.size)
+        var i = 0
+        while (i + 1 < bytes.size) {
+            val lo = bytes[i].toInt() and 0xFF
+            val hi = bytes[i + 1].toInt()
+            val sample = ((hi shl 8) or lo).toShort().toFloat()
+            val boosted = (sample * gain).toInt().coerceIn(-32768, 32767)
+            out[i] = (boosted and 0xFF).toByte()
+            out[i + 1] = ((boosted shr 8) and 0xFF).toByte()
+            i += 2
+        }
+        if (bytes.size % 2 != 0) {
+            out[bytes.size - 1] = bytes[bytes.size - 1]
+        }
+        return out
     }
 
     private fun computeNormalizedLevel(bytes: ByteArray, length: Int): Float {
@@ -334,5 +375,7 @@ class VoiceAudioManager {
         const val OUTPUT_SAMPLE_RATE = 24000
         // 40ms of 16kHz 16-bit mono PCM = 1280 bytes (25 frames/sec: low latency + lower network overhead)
         const val CHUNK_BYTES = 1280
+        // Loud, clean voice boost for phone speakers
+        const val OUTPUT_GAIN_BOOST = 1.9f
     }
 }

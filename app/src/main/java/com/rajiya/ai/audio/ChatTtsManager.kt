@@ -1,6 +1,7 @@
 package com.rajiya.ai.audio
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -17,6 +18,14 @@ class ChatTtsManager(
         tts = TextToSpeech(context.applicationContext) { status ->
             isReady = (status == TextToSpeech.SUCCESS)
             if (isReady) {
+                tts?.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                tts?.setSpeechRate(0.97f)
+                tts?.setPitch(1.03f)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         onSpeakingStateChanged(utteranceId)
@@ -49,7 +58,9 @@ class ChatTtsManager(
             engine.setLanguage(Locale("bn", "IN"))
         }
 
-        val params = Bundle()
+        val params = Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+        }
         engine.speak(cleanText, TextToSpeech.QUEUE_FLUSH, params, messageId)
         onSpeakingStateChanged(messageId)
     }
