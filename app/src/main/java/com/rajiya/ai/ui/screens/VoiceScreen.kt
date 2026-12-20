@@ -41,11 +41,11 @@ fun VoiceScreen(uiState: RajiyaUiState, onStartLiveSession: () -> Unit, onStopLi
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card).border(1.dp, cyan.copy(alpha = 0.45f), RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("LIVE TRANSCRIPT", color = Color(0xFFB0BEC5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text("SAGOR AI: " + uiState.voiceOutputTranscript.ifBlank { "আসসালামু আলাইকুম! সাগর এআই লাইভ প্রস্তুত, কথা বলুন..." }, color = Color.White, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text("SAGOR AI: " + uiState.voiceOutputTranscript.ifBlank { "আসসালামু আলাইকুম! সাগর এআই লাইভ প্রস্তুত, কথা বলুন..." }, color = Color.White, fontSize = 13.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
                 if (uiState.voiceInputTranscript.isNotBlank()) { Text("YOU: " + uiState.voiceInputTranscript, color = gold, fontSize = 12.sp, maxLines = 2) }
             }
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { AvatarModeTogglePill(mode, { mode = it }) }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(0.42f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(Triple("CHAT", gold, onOpenChat), Triple("TRANSLATE", green, onToggleTranslatorMode), Triple("STOP VOICE", cyan, onInterruptSpeaking), Triple("SETTING", Color(0xFFB0BEC5), onOpenSettings)).forEach { (lbl, col, fn) ->
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(card).border(1.dp, col.copy(alpha = 0.7f), RoundedCornerShape(10.dp)).clickable { fn() }.padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -53,7 +53,7 @@ fun VoiceScreen(uiState: RajiyaUiState, onStartLiveSession: () -> Unit, onStopLi
                         }
                     }
                 }
-                Box(Modifier.weight(0.58f), contentAlignment = Alignment.Center) { HolographicAvatarCore(mode, live, Modifier.size(200.dp)) }
+                Box(Modifier.weight(0.58f), contentAlignment = Alignment.Center) { HolographicAvatarCore(mode, live, Modifier.size(225.dp)) }
             }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(card).border(1.2.dp, cyan.copy(alpha = 0.65f), RoundedCornerShape(16.dp)).padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (live) green.copy(alpha = 0.22f) else cyan.copy(alpha = 0.22f)).border(1.2.dp, if (live) green else cyan, RoundedCornerShape(12.dp)).clickable { onStartLiveSession() }.padding(horizontal = 16.dp, vertical = 10.dp)) {
