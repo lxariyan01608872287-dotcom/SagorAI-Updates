@@ -414,6 +414,9 @@ fun ToolsHubScreen(
                 contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                item(span = { GridItemSpan(2) }) {
+                    NewAiToolsSection(onOpenChatWithPrompt = onRunAiPrompt)
+                }
                 items(filteredTools, key = { it.id }) { tool ->
                     Surface(
                         shape = RoundedCornerShape(14.dp),

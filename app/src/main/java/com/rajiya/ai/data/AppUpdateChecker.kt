@@ -32,8 +32,8 @@ object AppUpdateChecker {
             val currentVersionCode = getInstalledVersionCode(context)
             val conn = (URL("$VERSION_CHECK_URL?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 6000
-                readTimeout = 6000
+                connectTimeout = 15000
+                readTimeout = 15000
                 useCaches = false
                 setRequestProperty("Connection", "close")
                 setRequestProperty("Accept", "application/json")
