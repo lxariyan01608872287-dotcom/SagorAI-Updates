@@ -1,6 +1,6 @@
 {
-  "versionCode": 101,
-  "versionName": "2.8.25",
+  "versionCode": 102,
+  "versionName": "2.8.26",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "changelog": "v2.8.25: Live looping animated hair GIFs for Female & Male hologram avatars"
+  "changelog": "v2.8.26: Added 5 new 2026 AI Tools (Live Translate, Live Dictation, Poster Studio, Code Fixer, Interactive HTML Live Preview). Memory kept unchanged."
 }
