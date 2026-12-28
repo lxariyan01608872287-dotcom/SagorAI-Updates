@@ -1,6 +1,9 @@
 package com.rajiya.ai.navigation
 
 import android.net.Uri
+import android.content.Intent
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -96,6 +99,52 @@ fun RajiyaNavGraph(
             MainActivity.DEST_VOICE -> navController.navigateSingle(RajiyaRoute.VOICE_ASSISTANT)
             MainActivity.DEST_CHAT -> navController.navigateSingle(RajiyaRoute.CHAT)
         }
+    }
+
+    // Auto-Update Popup Dialog (v2.8.28)
+    val updateContext = LocalContext.current
+    val availableUpdate = uiState.availableUpdate
+    LaunchedEffect(Unit) {
+        vm.checkForUpdateNow()
+    }
+    if (availableUpdate != null) {
+        AlertDialog(
+            onDismissRequest = vm::dismissUpdateDialog,
+            title = {
+                Text(
+                    text = "নতুন আপডেট পাওয়া গেছে (v${availableUpdate.versionName})",
+                    color = InkPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = availableUpdate.notes.ifBlank { "নতুন ফিচার ও উন্নতিসহ SAGOR AI-এর নতুন ভার্সন এখন প্রস্তুত।" },
+                    color = InkPrimary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        try {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(availableUpdate.apkUrl)).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            updateContext.startActivity(intent)
+                        } catch (_: Exception) { }
+                        vm.dismissUpdateDialog()
+                    }
+                ) {
+                    Text("আপডেট করুন")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::dismissUpdateDialog) {
+                    Text("পরে", color = ArcCyan)
+                }
+            },
+            containerColor = VoidBlack
+        )
     }
 
     if (uiState.isAppLocked) {

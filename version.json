@@ -1,7 +1,7 @@
 {
-  "versionCode": 103,
-  "versionName": "2.8.27",
+  "versionCode": 104,
+  "versionName": "2.8.28",
   "apkUrl": "https://github.com/lxariyan01608872287-dotcom/SagorAI-Updates/releases/latest/download/SagorAI.apk",
-  "notes": "v2.8.27: 5 New 2026 AI Tools now live at the top of Tools (Live Translate, Live Dictation, Poster Studio, Code Fixer, Interactive HTML Live Preview) + 15s reliable auto-update check.",
-  "changelog": "v2.8.27: Wired NewAiToolsSection into ToolsHubScreen + 15s auto-update timeout + notes field."
+  "notes": "v2.8.28: Fixed Auto-Update Popup Dialog in UI + automatic update check on app open. Includes 5 new 2026 AI Tools in ToolsHub.",
+  "changelog": "v2.8.28: Added Auto-Update AlertDialog in RajiyaNavGraph.kt + checkForUpdateNow() on launch."
 }

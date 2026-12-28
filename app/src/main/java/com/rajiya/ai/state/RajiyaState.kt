@@ -289,6 +289,15 @@ class RajiyaViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun checkForUpdateNow() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val update = AppUpdateChecker.checkForUpdate(getApplication())
+            if (update != null) {
+                _uiState.update { it.copy(availableUpdate = update) }
+            }
+        }
+    }
+
     fun dismissUpdateDialog() {
         _uiState.update { it.copy(availableUpdate = null) }
     }
